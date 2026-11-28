@@ -21,6 +21,9 @@ import {
 } from './components/StudentProfileCard';
 import { NoticeBoard } from './components/NoticeBoard';
 import {
+  CoffeeMugProp,
+  GamepadProp,
+  HeadsetProp,
   PuffyLollipopCharm,
   PuffyWrappedCandyCharm,
   PuffyMacaronCharm,
@@ -304,17 +307,37 @@ export const HeroCandyRight: React.FC = () => (
 
 export const HeroBanner: React.FC = () => {
   const { t } = useLanguage();
+  const { roomStyle } = useTheme();
+  const isGamer = roomStyle === 'gamer';
   return (
     <div className="hero-banner">
       <div className="hero-charm-cluster hero-charm-left" aria-hidden="true">
-        <PuffyLollipopCharm size={54} className="charm-tilt-left" />
-        <PuffyWrappedCandyCharm size={46} tone="blue" className="charm-tilt-right" />
-        <PuffyStarCharm size={24} className="charm-float-sub" />
+        {isGamer ? (
+          <>
+            <GamepadProp size={62} className="charm-tilt-left" />
+            <PuffyStarCharm size={24} className="charm-float-sub" />
+          </>
+        ) : (
+          <>
+            <PuffyLollipopCharm size={54} className="charm-tilt-left" />
+            <PuffyWrappedCandyCharm size={46} tone="blue" className="charm-tilt-right" />
+            <PuffyStarCharm size={24} className="charm-float-sub" />
+          </>
+        )}
       </div>
       <div className="hero-charm-cluster hero-charm-right" aria-hidden="true">
-        <PuffyMacaronCharm size={44} className="charm-tilt-right" />
-        <PuffyWrappedCandyCharm size={44} tone="pink" className="charm-tilt-left" />
-        <PuffyIceCreamCharm size={46} className="charm-float-sub" />
+        {isGamer ? (
+          <>
+            <HeadsetProp size={48} />
+            <CoffeeMugProp size={42} className="charm-tilt-right" />
+          </>
+        ) : (
+          <>
+            <PuffyMacaronCharm size={44} className="charm-tilt-right" />
+            <PuffyWrappedCandyCharm size={44} tone="pink" className="charm-tilt-left" />
+            <PuffyIceCreamCharm size={46} className="charm-float-sub" />
+          </>
+        )}
       </div>
       <div className="hero-handwriting">{t('roomWelcomeScript')}</div>
       <h1 className="hero-banner-title">{t('roomWelcomeTitle')}</h1>

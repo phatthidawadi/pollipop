@@ -4,6 +4,9 @@ import { UserProfile } from '../AuthContext';
 import { useLanguage } from '../i18n';
 import { useTheme } from '../ThemeContext';
 import {
+  CoffeeMugProp,
+  GamepadProp,
+  HeadsetProp,
   PuffyBowCharm,
   PuffyLollipopCharm,
   PuffyMacaronCharm,
@@ -31,6 +34,53 @@ interface CozyDeskSceneProps {
   onOpenBoard: () => void;
 }
 
+export type UserGender = 'female' | 'male' | 'unspecified';
+export type RoomStyle = 'sweet' | 'gamer';
+export type WallPattern = 'plain' | 'dots' | 'grid' | 'stripes';
+
+export interface RoomPrefs {
+  setupCompleted: boolean;
+  gender: UserGender;
+  roomStyle: RoomStyle;
+  wallColor: string;
+  wallPattern: WallPattern;
+}
+
+const WALL_COLOR_SWATCHES = [
+  '#FBE5EE', // Pastel Pink
+  '#DCEBFA', // Soft Sky Blue
+  '#E1F5EA', // Pastel Mint
+  '#FFF3DB', // Warm Cream
+  '#E5E8F0', // Cool Slate Mist
+  '#D4DFEE', // Denim Blue
+];
+
+function getRoomPrefsKey(userId: string) {
+  return `pollipop_room_prefs_${userId}`;
+}
+
+function loadRoomPrefs(user: UserProfile | null): RoomPrefs {
+  const fallback: RoomPrefs = {
+    setupCompleted: false,
+    gender: 'unspecified',
+    roomStyle: 'sweet',
+    wallColor: '#FBE5EE',
+    wallPattern: 'plain',
+  };
+  if (!user) return fallback;
+  try {
+    const raw = window.localStorage.getItem(getRoomPrefsKey(user.id));
+    if (!raw) return fallback;
+    return { ...fallback, ...JSON.parse(raw) };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveRoomPrefs(userId: string, prefs: RoomPrefs) {
+  window.localStorage.setItem(getRoomPrefsKey(userId), JSON.stringify(prefs));
+}
+
 const TH_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const EN_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -40,7 +90,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
   savedCard,
   onOpenBoard,
 }) => {
-  const { theme, toggleTheme, curtainClosed, toggleCurtain } = useTheme();
+  const { theme, toggleTheme, curtainClosed, toggleCurtain, setRoomStyle } = useTheme();
   const { lang, t, localizeSampleText } = useLanguage();
 
   const [isZooming, setIsZooming] = useState(false);
@@ -48,13 +98,40 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
   const [plannerOpen, setPlannerOpen] = useState(false);
   const [plannerInitialDate, setPlannerInitialDate] = useState<string | undefined>(undefined);
   const [cardModalOpen, setCardModalOpen] = useState(false);
+  const [roomPrefs, setRoomPrefs] = useState<RoomPrefs>(() => loadRoomPrefs(user));
+  const [roomModalOpen, setRoomModalOpen] = useState(() => !loadRoomPrefs(user).setupCompleted);
   const [calendarConfig, setCalendarConfig] = useState<DeskCalendarConfig>(() =>
     loadCalendarConfig(user)
   );
 
   useEffect(() => {
     setCalendarConfig(loadCalendarConfig(user));
+    const loaded = loadRoomPrefs(user);
+    setRoomPrefs(loaded);
+    setRoomStyle(loaded.roomStyle);
+    setRoomModalOpen(!loaded.setupCompleted);
   }, [user]);
+
+  const updateRoomPrefs = (patch: Partial<RoomPrefs>) => {
+    setRoomPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      if (user) saveRoomPrefs(user.id, next);
+      if (patch.roomStyle) setRoomStyle(patch.roomStyle);
+      return next;
+    });
+  };
+
+  const handleSelectGender = (g: UserGender) => {
+    if (g === 'male') {
+      updateRoomPrefs({ gender: g, roomStyle: 'gamer', wallColor: '#DCEBFA' });
+    } else if (g === 'female') {
+      updateRoomPrefs({ gender: g, roomStyle: 'sweet', wallColor: '#FBE5EE' });
+    } else {
+      updateRoomPrefs({ gender: g });
+    }
+  };
+
+  const isGamer = roomPrefs.roomStyle === 'gamer';
 
   const isDark = theme === 'dark';
   const today = useMemo(() => new Date(), []);
@@ -100,7 +177,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
 
   return (
     <section
-      className={`desk-canvas-shell ${isDark ? 'is-night' : 'is-day'} ${
+      className={`desk-canvas-shell style-${roomPrefs.roomStyle} ${isDark ? 'is-night' : 'is-day'} ${
         isZooming ? 'is-zooming' : ''
       }`}
       aria-label="Pollipop Personal Pastel Desk"
@@ -110,6 +187,15 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
           DESKTOP: UNIFIED PROPORTIONAL 1200x760 ILLUSTRATED ROOM STAGE
          ================================================================= */}
       <div className="desk-stage-aspect">
+        {/* Anytime Room Customizer Pill Button */}
+        <button
+          type="button"
+          className="room-customize-pill"
+          onClick={() => setRoomModalOpen(true)}
+          data-testid="open-room-style-btn"
+        >
+          {t('roomSetupBtn')}
+        </button>
         {/* Layer 1: Unified Architectural Room & Furniture SVG (Exact 1200x760 Proportions) */}
         <svg
           className="desk-room-svg"
@@ -163,14 +249,33 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             </radialGradient>
             {/* Gingham Pattern for Desk Mat */}
             <pattern id="mat-gingham" width="18" height="18" patternUnits="userSpaceOnUse">
-              <rect width="18" height="18" fill={isDark ? '#382B4D' : '#FFF7FA'} />
-              <rect width="9" height="18" fill={isDark ? '#4B3766' : '#FAD2E3'} fillOpacity="0.55" />
-              <rect width="18" height="9" fill={isDark ? '#4B3766' : '#FAD2E3'} fillOpacity="0.55" />
+              <rect width="18" height="18" fill={isDark ? '#382B4D' : isGamer ? '#E5EEF8' : '#FFF7FA'} />
+              <rect width="9" height="18" fill={isDark ? '#4B3766' : isGamer ? '#BBD3EC' : '#FAD2E3'} fillOpacity="0.55" />
+              <rect width="18" height="9" fill={isDark ? '#4B3766' : isGamer ? '#BBD3EC' : '#FAD2E3'} fillOpacity="0.55" />
+            </pattern>
+            {/* Customizable Wall Patterns */}
+            <pattern id="wall-pat-dots" width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="12" cy="12" r="2.2" fill={isDark ? '#FFFFFF' : '#7C6A82'} fillOpacity={isDark ? '0.12' : '0.14'} />
+            </pattern>
+            <pattern id="wall-pat-grid" width="28" height="28" patternUnits="userSpaceOnUse">
+              <path d="M 28 0 L 0 0 0 28" fill="none" stroke={isDark ? '#FFFFFF' : '#7C6A82'} strokeOpacity={isDark ? '0.1' : '0.13'} strokeWidth="1.2" />
+            </pattern>
+            <pattern id="wall-pat-stripes" width="28" height="28" patternUnits="userSpaceOnUse">
+              <rect width="14" height="28" fill={isDark ? '#FFFFFF' : '#7C6A82'} fillOpacity={isDark ? '0.05' : '0.06'} />
             </pattern>
           </defs>
 
-          {/* Back Wall */}
-          <rect x="0" y="0" width="1200" height="590" fill={isDark ? 'url(#wall-night)' : 'url(#wall-day)'} />
+          {/* Back Wall (Respects User Custom Wall Color & Pattern) */}
+          <rect x="0" y="0" width="1200" height="590" fill={isDark ? 'url(#wall-night)' : roomPrefs.wallColor} />
+          {roomPrefs.wallPattern !== 'plain' && (
+            <rect
+              x="0"
+              y="0"
+              width="1200"
+              height="590"
+              fill={`url(#wall-pat-${roomPrefs.wallPattern})`}
+            />
+          )}
           {/* Right Room Corner Wall Plane for Natural Depth */}
           <polygon
             points="1095,0 1200,0 1200,635 1095,590"
@@ -231,11 +336,11 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
           </g>
 
           {/* UNDER-DESK: Oval Pastel Rug */}
-          <ellipse cx="475" cy="672" rx="235" ry="48" fill={isDark ? '#453257' : '#F4C4D8'} />
-          <ellipse cx="475" cy="672" rx="196" ry="36" fill={isDark ? '#332542' : '#F7E7EA'} />
+          <ellipse cx="475" cy="672" rx="235" ry="48" fill={isDark ? '#453257' : isGamer ? '#B7CEE8' : '#F4C4D8'} />
+          <ellipse cx="475" cy="672" rx="196" ry="36" fill={isDark ? '#332542' : isGamer ? '#E5EFF8' : '#F7E7EA'} />
           <ellipse cx="475" cy="672" rx="224" ry="44" stroke="#FFFFFF" strokeOpacity="0.45" strokeWidth="2" strokeDasharray="5 5" />
 
-          {/* UNDER-DESK: Cute Round Tufted Pastel Pink Stool */}
+          {/* UNDER-DESK: Cute Round Stool */}
           <g>
             {/* Stool Contact Shadow */}
             <ellipse cx="412" cy="678" rx="74" ry="16" fill={isDark ? '#0B0714' : '#C9A2B2'} fillOpacity="0.32" />
@@ -244,9 +349,9 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             <line x1="460" y1="612" x2="476" y2="674" stroke={isDark ? '#473A61' : '#E6CFC2'} strokeWidth="11" strokeLinecap="round" />
             <line x1="382" y1="616" x2="376" y2="660" stroke={isDark ? '#382D4F' : '#D5BCB0'} strokeWidth="9" strokeLinecap="round" />
             <line x1="442" y1="616" x2="448" y2="660" stroke={isDark ? '#382D4F' : '#D5BCB0'} strokeWidth="9" strokeLinecap="round" />
-            {/* Tufted Pink Cushion */}
-            <rect x="338" y="562" width="148" height="58" rx="28" fill={isDark ? '#694775' : '#F5A6C8'} stroke={isDark ? '#835B91' : '#FFE4F0'} strokeWidth="2" />
-            <ellipse cx="412" cy="576" rx="68" ry="18" fill={isDark ? '#7B5489' : '#FFC4DE'} />
+            {/* Stool Cushion */}
+            <rect x="338" y="562" width="148" height="58" rx="28" fill={isDark ? '#694775' : isGamer ? '#6B89B5' : '#F5A6C8'} stroke={isDark ? '#835B91' : isGamer ? '#D6E5F5' : '#FFE4F0'} strokeWidth="2" />
+            <ellipse cx="412" cy="576" rx="68" ry="18" fill={isDark ? '#7B5489' : isGamer ? '#8BA8D1' : '#FFC4DE'} />
           </g>
 
           {/* DESK ARCHITECTURE: Left Turned Leg + Back Leg + Right 3-Drawer Pedestal */}
@@ -468,7 +573,11 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
                       <span className={`smon-pin p${idx % 3}`} aria-hidden="true" />
                       <div className="smon-note-title">{localizeSampleText(s.title)}</div>
                       <div className="smon-note-meta">
-                        {s.questionCount} {t('questionsUnit')}
+                        {typeof s.questionCount === 'number' && s.questionCount > 0
+                          ? `${s.questionCount} ${t('questionsUnit')}`
+                          : s.answered
+                          ? t('answeredBadge')
+                          : t('statusPublished')}
                       </div>
                     </div>
                   ))
@@ -510,25 +619,37 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
           </div>
         </button>
 
-        {/* 5. BACK-RIGHT PROPS (NON-INTERACTIVE): CANDY JAR + DESSERT PLATE */}
+        {/* 5. BACK-RIGHT PROPS (NON-INTERACTIVE): SWEETS (SWEET) OR GAMEPAD+HEADSET+MUG (GAMER) */}
         <div className="stage-props-sweets" aria-hidden="true">
-          <div className="sprop-jar">
-            <div className="sprop-jar-lid" />
-            <div className="sprop-jar-bow">
-              <PuffyBowCharm size={28} />
+          {isGamer ? (
+            <div className="sprop-gamer-cluster">
+              <HeadsetProp size={54} className="gamer-headset" />
+              <div className="gamer-front-row">
+                <GamepadProp size={68} className="gamer-controller" />
+                <CoffeeMugProp size={36} className="gamer-mug" />
+              </div>
             </div>
-            <div className="sprop-jar-body">
-              <PuffyLollipopCharm size={44} className="jpop-a" />
-              <PuffyLollipopCharm size={40} className="jpop-b" />
-            </div>
-          </div>
-          <div className="sprop-plate">
-            <div className="sprop-treats">
-              <PuffyPuddingCharm size={42} />
-              <PuffyMacaronCharm size={34} />
-            </div>
-            <div className="sprop-dish" />
-          </div>
+          ) : (
+            <>
+              <div className="sprop-jar">
+                <div className="sprop-jar-lid" />
+                <div className="sprop-jar-bow">
+                  <PuffyBowCharm size={28} />
+                </div>
+                <div className="sprop-jar-body">
+                  <PuffyLollipopCharm size={44} className="jpop-a" />
+                  <PuffyLollipopCharm size={40} className="jpop-b" />
+                </div>
+              </div>
+              <div className="sprop-plate">
+                <div className="sprop-treats">
+                  <PuffyPuddingCharm size={42} />
+                  <PuffyMacaronCharm size={34} />
+                </div>
+                <div className="sprop-dish" />
+              </div>
+            </>
+          )}
         </div>
 
         {/* 6. FRONT-LEFT: STUDENT PROFILE CARD IN CLEAR HOLDER */}
@@ -592,12 +713,12 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
               <span />
             </div>
             <div className="snb-page left">
-              <div className="snb-title">My Planner</div>
+              <div className="snb-title">{t('deskLabelPlanner')}</div>
               {previewTasks.length > 0 ? (
                 previewTasks.map((tk) => (
                   <div key={tk.id} className="snb-task-preview">
                     <i className={`snb-chk ${tk.done ? 'done' : ''}`} />
-                    <span className={tk.done ? 'done' : ''}>{tk.title}</span>
+                    <span className={tk.done ? 'done' : ''}>{localizeSampleText(tk.title)}</span>
                   </div>
                 ))
               ) : (
@@ -612,7 +733,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             </div>
             <div className="snb-ribbon" aria-hidden="true" />
             <div className="snb-page right">
-              <div className="snb-sub">Notes</div>
+              <div className="snb-sub">{lang === 'th' ? 'โน้ต' : 'Notes'}</div>
               <span className="snb-row" />
               <span className="snb-row short" />
               <span className="snb-st-r" aria-hidden="true">
@@ -635,16 +756,27 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
       </div>
 
       {/* =================================================================
-          MOBILE FALLBACK: CLEAN EASY-TO-TAP DESK ITEM GRID (<= 820px)
+          MOBILE FALLBACK: CLEAN EASY-TO-TAP DESK ITEM GRID (<= 768px)
          ================================================================= */}
       <div className="desk-mobile-grid">
         <div className="desk-mobile-header">
-          <div className="desk-mobile-title">Your little campus corner</div>
+          <div className="desk-mobile-top-row">
+            <div className="desk-mobile-title">
+              {lang === 'th' ? 'มุมโต๊ะทำงาน Pollipop' : 'Your little campus corner'}
+            </div>
+            <button
+              type="button"
+              className="desk-mobile-style-btn"
+              onClick={() => setRoomModalOpen(true)}
+            >
+              {t('roomSetupBtn')}
+            </button>
+          </div>
           <p className="desk-mobile-sub">{t('deskSubtitleHint')}</p>
         </div>
         <div className="desk-mobile-cards">
           <button type="button" className="desk-mobile-tile primary" onClick={handleOpenComputer}>
-            <PuffyLollipopCharm size={36} />
+            {isGamer ? <GamepadProp size={42} /> : <PuffyLollipopCharm size={36} />}
             <strong>{t('deskLabelComputer')}</strong>
             <span>{surveys.length} {t('surveysCountSuffix')}</span>
           </button>
@@ -654,17 +786,17 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             <span>{calDay} {lang === 'th' ? TH_MONTHS_SHORT[calMonth] : EN_MONTHS_SHORT[calMonth]}</span>
           </button>
           <button type="button" className="desk-mobile-tile" onClick={() => setCardModalOpen(true)}>
-            <PuffyBowCharm size={34} />
+            {isGamer ? <HeadsetProp size={34} /> : <PuffyBowCharm size={34} />}
             <strong>{t('deskLabelCard')}</strong>
             <span>{savedCard.displayName}</span>
           </button>
           <button type="button" className="desk-mobile-tile" onClick={handleOpenNotebook}>
             <PuffyWrappedCandyCharm size={34} tone="blue" />
             <strong>{t('deskLabelPlanner')}</strong>
-            <span>My Planner</span>
+            <span>{calendarConfig.tasks.length} {t('plannerDoneCount')}</span>
           </button>
           <button type="button" className="desk-mobile-tile" onClick={toggleTheme}>
-            <PuffyPuddingCharm size={32} />
+            {isGamer ? <CoffeeMugProp size={32} /> : <PuffyPuddingCharm size={32} />}
             <strong>{t('deskLabelLamp')}</strong>
             <span>{isDark ? t('darkMode') : t('lightMode')}</span>
           </button>
@@ -700,6 +832,153 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
           onUpdate={(next) => setCalendarConfig(next)}
           onClose={() => setPlannerOpen(false)}
         />
+      )}
+
+      {/* Room Style & Gender Onboarding / Customizer Modal */}
+      {roomModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t('roomSetupTitle')}
+          onClick={() => {
+            if (roomPrefs.setupCompleted) setRoomModalOpen(false);
+          }}
+        >
+          <div className="room-setup-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="room-setup-head">
+              <div>
+                <h3 className="room-setup-title">{t('roomSetupTitle')}</h3>
+                <p className="room-setup-sub">{t('roomSetupSub')}</p>
+              </div>
+              {roomPrefs.setupCompleted && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  style={{ padding: '0.28rem 0.75rem', fontSize: '0.82rem' }}
+                  onClick={() => setRoomModalOpen(false)}
+                >
+                  {t('closeModalBtn')}
+                </button>
+              )}
+            </div>
+
+            {/* 1. Gender Preference */}
+            <div className="form-group">
+              <label>{t('genderLabel')}</label>
+              <div className="chip-group">
+                {(
+                  [
+                    ['female', 'genderFemale'],
+                    ['male', 'genderMale'],
+                    ['unspecified', 'genderUnspecified'],
+                  ] as [UserGender, string][]
+                ).map(([gid, labelKey]) => (
+                  <button
+                    key={gid}
+                    type="button"
+                    className={`option-chip ${roomPrefs.gender === gid ? 'active' : ''}`}
+                    onClick={() => handleSelectGender(gid)}
+                    data-testid={`gender-${gid}`}
+                  >
+                    {t(labelKey)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Room Theme Choice */}
+            <div className="form-group">
+              <label>{t('roomStyleLabel')}</label>
+              <div className="room-style-cards">
+                <button
+                  type="button"
+                  className={`room-style-card ${roomPrefs.roomStyle === 'sweet' ? 'active' : ''}`}
+                  onClick={() => updateRoomPrefs({ roomStyle: 'sweet', wallColor: '#FBE5EE' })}
+                  data-testid="room-style-sweet"
+                >
+                  <PuffyLollipopCharm size={36} />
+                  <strong>{t('roomStyleSweet')}</strong>
+                  <span>{t('roomStyleSweetDesc')}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`room-style-card ${roomPrefs.roomStyle === 'gamer' ? 'active' : ''}`}
+                  onClick={() => updateRoomPrefs({ roomStyle: 'gamer', wallColor: '#DCEBFA' })}
+                  data-testid="room-style-gamer"
+                >
+                  <GamepadProp size={48} />
+                  <strong>{t('roomStyleGamer')}</strong>
+                  <span>{t('roomStyleGamerDesc')}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 3. Wall Color & Pattern */}
+            <div className="form-row-2">
+              <div className="form-group">
+                <label>{t('wallColorLabel')}</label>
+                <div className="wall-swatch-row">
+                  {WALL_COLOR_SWATCHES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      className={`wall-swatch ${roomPrefs.wallColor === hex ? 'active' : ''}`}
+                      style={{ background: hex }}
+                      aria-label={hex}
+                      onClick={() => updateRoomPrefs({ wallColor: hex })}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    className="wall-color-input"
+                    value={roomPrefs.wallColor}
+                    onChange={(e) => updateRoomPrefs({ wallColor: e.target.value })}
+                    aria-label="Custom wall color"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>{t('wallPatternLabel')}</label>
+                <div className="chip-group">
+                  {(
+                    [
+                      ['plain', 'wallPatPlain'],
+                      ['dots', 'wallPatDots'],
+                      ['grid', 'wallPatGrid'],
+                      ['stripes', 'wallPatStripes'],
+                    ] as [WallPattern, string][]
+                  ).map(([pat, labelKey]) => (
+                    <button
+                      key={pat}
+                      type="button"
+                      className={`option-chip ${roomPrefs.wallPattern === pat ? 'active' : ''}`}
+                      onClick={() => updateRoomPrefs({ wallPattern: pat })}
+                    >
+                      {t(labelKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="room-setup-foot">
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ width: '100%', padding: '0.75rem' }}
+                onClick={() => {
+                  updateRoomPrefs({ setupCompleted: true });
+                  setRoomModalOpen(false);
+                }}
+                data-testid="room-enter-btn"
+              >
+                {t('roomEnterBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Full Student Profile Card Modal */}

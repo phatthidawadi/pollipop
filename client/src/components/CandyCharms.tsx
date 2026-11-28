@@ -515,3 +515,68 @@ export const CandyWaxStamp: React.FC<{ accentColor?: string; size?: number }> = 
     <ellipse cx="27" cy="27" rx="4" ry="1.6" fill="#FFFFFF" opacity="0.85" />
   </svg>
 );
+
+/* =========================================================================
+   COOL GAMER / TECH DESK PROPS (Gamepad, Headset, Coffee Mug)
+   ========================================================================= */
+
+export const GamepadProp: React.FC<CharmProps> = ({ size = 66, className = '' }) => (
+  <svg width={size} height={size * 0.68} viewBox="0 0 88 60" fill="none" className={`puffy-charm ${className}`} aria-hidden="true">
+    <defs>
+      <linearGradient id="gp-body" x1="12" y1="8" x2="76" y2="54" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#3B4A6B" />
+        <stop offset="100%" stopColor="#232D45" />
+      </linearGradient>
+    </defs>
+    {/* Bumper shoulders */}
+    <rect x="18" y="8" width="16" height="8" rx="4" fill="#6486B8" />
+    <rect x="54" y="8" width="16" height="8" rx="4" fill="#6486B8" />
+    {/* Main Controller Shell */}
+    <path
+      d="M22 14H66C74 14 81 22 83 34L85 45C86 52 80 56 74 53L63 44H25L14 53C8 56 2 52 3 45L5 34C7 22 14 14 22 14Z"
+      fill="url(#gp-body)"
+      stroke="#5C74A1"
+      strokeWidth="2"
+    />
+    {/* D-Pad */}
+    <rect x="20" y="25" width="12" height="4" rx="1.5" fill="#93C5FD" />
+    <rect x="24" y="21" width="4" height="12" rx="1.5" fill="#93C5FD" />
+    {/* Analog Sticks */}
+    <circle cx="36" cy="35" r="5" fill="#182033" stroke="#60A5FA" strokeWidth="1.5" />
+    <circle cx="52" cy="35" r="5" fill="#182033" stroke="#60A5FA" strokeWidth="1.5" />
+    {/* ABXY Buttons */}
+    <circle cx="62" cy="22" r="2.6" fill="#FDE047" />
+    <circle cx="67" cy="27" r="2.6" fill="#F472B6" />
+    <circle cx="62" cy="32" r="2.6" fill="#34D399" />
+    <circle cx="57" cy="27" r="2.6" fill="#60A5FA" />
+    {/* Subtle Gloss Highlight */}
+    <ellipse cx="44" cy="19" rx="12" ry="2.2" fill="#FFFFFF" opacity="0.22" />
+  </svg>
+);
+
+export const HeadsetProp: React.FC<CharmProps> = ({ size = 56, className = '' }) => (
+  <svg width={size} height={size * 1.1} viewBox="0 0 64 70" fill="none" className={`puffy-charm ${className}`} aria-hidden="true">
+    {/* Stand */}
+    <rect x="30" y="16" width="4" height="46" rx="2" fill="#94A3B8" />
+    <ellipse cx="32" cy="63" rx="18" ry="4.5" fill="#475569" stroke="#94A3B8" strokeWidth="1.2" />
+    {/* Headband */}
+    <path d="M14 34C14 18 22 10 32 10C42 10 50 18 50 34" stroke="#334155" strokeWidth="5.5" strokeLinecap="round" />
+    <path d="M18 20C22 14 27 12 32 12C37 12 42 14 46 20" stroke="#60A5FA" strokeWidth="2.2" strokeLinecap="round" />
+    {/* Ear Cups */}
+    <rect x="9" y="30" width="11" height="20" rx="5.5" fill="#1E293B" stroke="#60A5FA" strokeWidth="1.6" />
+    <rect x="44" y="30" width="11" height="20" rx="5.5" fill="#1E293B" stroke="#60A5FA" strokeWidth="1.6" />
+  </svg>
+);
+
+export const CoffeeMugProp: React.FC<CharmProps> = ({ size = 40, className = '' }) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" fill="none" className={`puffy-charm ${className}`} aria-hidden="true">
+    {/* Steam */}
+    <path d="M18 12C18 9 20 8 20 5" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" opacity="0.6" />
+    <path d="M26 11C26 8 28 7 28 4" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" opacity="0.6" />
+    {/* Handle */}
+    <path d="M34 21H38C41 21 43 23.5 43 26.5C43 29.5 41 32 38 32H34" stroke="#64748B" strokeWidth="3.2" strokeLinecap="round" />
+    {/* Mug Body */}
+    <rect x="11" y="16" width="24" height="24" rx="5" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.5" />
+    <rect x="13" y="18" width="20" height="4" rx="2" fill="#8B5E3C" />
+  </svg>
+);
