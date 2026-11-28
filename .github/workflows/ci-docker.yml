@@ -10,9 +10,9 @@ name: CI (Tests & Docker)
 
 on:
   pull_request:
-    branches: [main, lab-5-staging]
+    branches: [main, lab-5-staging, lab-6-staging]
   push:
-    branches: [main, lab-5-staging]
+    branches: [main, lab-5-staging, lab-6-staging]
   workflow_dispatch:
   workflow_call:
 
