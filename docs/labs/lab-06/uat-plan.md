@@ -6,7 +6,10 @@
 - **Student 1 (Owner / Author):** ภัทร์ธิดาวดี อุ่นคำ (Phatthidawadi Aunkham) — `67070505225` (`@phatthidawadi`)  
 - **Student 2 (Collaborator / Reviewer):** ปทิตญา แก้ววิเชียร (Patitaya Kaewwichian) — `67070505220` (`@lmaybelgracel`)  
 
-**Independent UAT Partner Team:** `Pocket48` (`https://github.com/il0lk3/pocKet48`)  
+**Independent UAT Partner Team:** ทีม `แพรและแพรว` (`Pocket48`, `https://github.com/il0lk3/pocKet48`)  
+- **Partner Tester 1:** นายธนาการ พหุลรัตน์ (`@Achikan`)  
+- **Partner Tester 2:** นางสาวอชิรญา อินตา (`@il0lk3`)  
+
 **Linked Issue:** Issue 19 (`#42`, label `lab6`)
 
 ---
@@ -21,6 +24,7 @@
 | **Pre-flight DB Readiness Probe** | `GET https://sda0ec11f-4d7hbszvwq-as.a.run.app/api/ready` → `200 OK` (`{"status":"ready","db":"connected"}`) |
 | **Repository URL (Public)** | `https://github.com/phatthidawadi/pollipop` |
 | **Baseline Branch & Commit SHA** | `main` @ `049a2203620ef935fe1325a3ee471f57fa0235ec` (Final Lab 5 Release PR #41; serving Release 2 SPA bundle `index-D4qqVP1v.js` from `c32283750945d4d07e641868ee5d81e32b2f4888`) |
+| **Deployed Cloud Run Revision** | `sda0ec11f-00007-ngv` (serving 100% traffic — [`Deploy demo` Run #45005493841](https://github.com/phatthidawadi/pollipop/actions/runs/45005493841)) |
 | **GCP Infrastructure** | Project `cpe-se-course-2026` \| Region `asia-southeast1` \| Cloud Run Service `sda0ec11f` \| Cloud SQL PostgreSQL 16 `sda0ec11f-pg` |
 | **Contract & Specification Reference** | [`docs/sprints/sprint-1/specification.md`](../../sprints/sprint-1/specification.md) & [`docs/sprints/sprint-1/contracts.md`](../../sprints/sprint-1/contracts.md) (`AC-01`–`AC-38`) |
 
@@ -77,16 +81,16 @@ Only the agreed **Sprint 1** functionality is in scope for UAT acceptance:
   - Question 3 (`RATING`, `required: false` / Optional): `Optional: Air conditioning comfort (1-5)`
   - Respondent A Answers: Q1 = `Daily`, Q2 = `5`, Q3 = *(left blank / skipped)*
 - **Numbered User Actions:**
-  1. Navigate to `https://sda0ec11f-4d7hbszvwq-as.a.run.app/login` and sign in as `owner1@pollipop.local`.
-  2. Confirm redirect to `/owner/surveys`, then click **Create New Survey** (`/owner/surveys/new`).
+  1. Navigate to `https://sda0ec11f-4d7hbszvwq-as.a.run.app/login` and sign in (**เข้าสู่ระบบ**) as `owner1@pollipop.local`.
+  2. Confirm redirect to `/owner/surveys`, then click **`+ สร้างแบบสอบถามใหม่`** (`/owner/surveys/new`).
   3. Fill in the synthetic survey title, description, mode (`IDENTIFIED`), and the 3 questions above; submit the form.
-  4. On `/owner/surveys`, verify the new survey appears with status badge `DRAFT` and `0` responses. Record its `<UAT01_SURVEY_ID>`.
-  5. Click **Publish** on `[UAT-01] Campus Study Space Feedback` and confirm status transitions to `PUBLISHED`.
-  6. Click **Log Out**, then sign in as `student1@pollipop.local`.
-  7. On `/surveys`, locate `[UAT-01] Campus Study Space Feedback` (status: **Not Completed**) and open it.
-  8. Select `Daily` for Q1, `5` for Q2, leave optional Q3 blank, and click **Submit**.
-  9. On the confirmation screen / `/surveys` list, confirm the survey is now marked **Completed**, then click **View My Submission** (`/responses/<UAT01_RESPONSE_ID>`). Record `<UAT01_RESPONSE_ID>`.
-  10. Click **Log Out**, sign back in as `owner1@pollipop.local`, and open **View Summary** (`/owner/surveys/<UAT01_SURVEY_ID>/summary`).
+  4. On `/owner/surveys`, verify the new survey appears with status `DRAFT` and **`ยังไม่มีผู้ตอบ`** (`0` responses). Record its `<UAT01_SURVEY_ID>`.
+  5. Click **`เผยแพร่ (Publish)`** on `[UAT-01] Campus Study Space Feedback` and confirm status transitions to **`เปิดรับคำตอบ (PUBLISHED)`**.
+  6. Click **`ออกจากระบบ`**, then sign in as `student1@pollipop.local`.
+  7. On `/surveys`, locate `[UAT-01] Campus Study Space Feedback` (status badge: **`ยังไม่ได้ตอบ`**) and open it.
+  8. Select `Daily` for Q1, `5` for Q2, leave optional Q3 blank, and click **`ส่งคำตอบแบบสอบถาม`**.
+  9. On the confirmation screen / `/surveys` list, confirm the survey is now marked **`ตอบแล้ว`**, then click **`ตรวจสอบคำตอบของฉัน`** (`/responses/<UAT01_RESPONSE_ID>`). Record `<UAT01_RESPONSE_ID>`.
+  10. Click **`ออกจากระบบ`**, sign back in as `owner1@pollipop.local`, and open **`ดูผลสรุป (Summary)`** (`/owner/surveys/<UAT01_SURVEY_ID>/summary`).
 - **Expected Results:**
   - Step 1: Login succeeds (`200 OK`), redirects to `/owner/surveys`, displays `OWNER` role badge.
   - Step 3–4: Survey created (`201 Created`) with status `DRAFT` and response count `0`.
@@ -109,15 +113,29 @@ Only the agreed **Sprint 1** functionality is in scope for UAT acceptance:
   - Invalid Survey 2: Title `[UAT-02] Invalid Options`, `SINGLE_CHOICE` with only 1 option (`"Only One"`)
   - Incomplete Response (`student2`): Q1 = `Weekly`, Q2 (`required: true`) = *(omitted)*
 - **Numbered User Actions:**
-  1. Sign in as `owner1@pollipop.local` and open `/owner/surveys/new`.
-  2. Attempt to submit a survey with an empty title, then attempt to submit a `SINGLE_CHOICE` question with fewer than 2 options.
-  3. Log Out and sign in as `student1@pollipop.local`.
+  1. Sign in as `owner1@pollipop.local` and click **`+ สร้างแบบสอบถามใหม่`** (`/owner/surveys/new`).
+  2. Test invalid survey creation:
+     - **Via UI:** Attempt to submit a survey with an empty title, and attempt to submit a `SINGLE_CHOICE` question with one of the option inputs left blank *(note: the UI intentionally hides the delete-option button when only 2 options remain)*.
+     - **Via Browser DevTools Console (to directly verify the `< 2 options` API contract `AC-12` while logged in as `owner1`):** Run:
+       ```js
+       fetch('/api/surveys', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         credentials: 'include',
+         body: JSON.stringify({
+           title: '[UAT-02] Invalid Options',
+           mode: 'IDENTIFIED',
+           questions: [{ text: 'Q1', type: 'SINGLE_CHOICE', required: true, options: ['Only One'] }]
+         })
+       }).then(async r => console.log(r.status, await r.json()));
+       ```
+  3. Click **`ออกจากระบบ`** and sign in as `student1@pollipop.local`.
   4. Attempt to submit `[UAT-01] Campus Study Space Feedback` a second time (via UI or direct URL `/surveys/<UAT01_SURVEY_ID>` / `POST /api/surveys/<UAT01_SURVEY_ID>/responses`).
-  5. Log Out and sign in as `student2@pollipop.local`. Open `/surveys/<UAT01_SURVEY_ID>`, select Q1 = `Weekly`, leave required Q2 blank, and click **Submit**.
-  6. Log Out, sign in as `owner1@pollipop.local`, and click **Close** on `[UAT-01] Campus Study Space Feedback` (`PUBLISHED` → `CLOSED`). Verify `responseCount` is still `1`.
-  7. Log Out, sign in as `student2@pollipop.local`, and attempt to open/submit `/surveys/<UAT01_SURVEY_ID>` now that it is `CLOSED`.
+  5. Click **`ออกจากระบบ`** and sign in as `student2@pollipop.local`. Open `/surveys/<UAT01_SURVEY_ID>`, select Q1 = `Weekly`, leave required Q2 blank, and click **`ส่งคำตอบแบบสอบถาม`**.
+  6. Click **`ออกจากระบบ`**, sign in as `owner1@pollipop.local`, and click **`ปิดรับคำตอบ (Close)`** on `[UAT-01] Campus Study Space Feedback` (`เปิดรับคำตอบ (PUBLISHED)` → `ปิดรับคำตอบ (CLOSED)`). Verify **`ผู้ตอบแล้ว 1 คน`** (`responseCount = 1`).
+  7. Click **`ออกจากระบบ`**, sign in as `student2@pollipop.local`, and attempt to open/submit `/surveys/<UAT01_SURVEY_ID>` now that it is **`ปิดรับคำตอบ (CLOSED)`**.
 - **Expected Results:**
-  - Step 2: Both invalid survey creations are blocked by validation (`400 VALIDATION_ERROR`); no invalid survey is created.
+  - Step 2: Both UI validation checks block submission, and the DevTools `POST /api/surveys` call with 1 option returns HTTP `400 Bad Request` (`VALIDATION_ERROR`, `questions.0.options`); no invalid survey is created.
   - Step 4: Duplicate submission is blocked — UI prevents re-submission / shows completed state, and API rejects repeat `POST` with `409 Conflict` (`ALREADY_SUBMITTED`, `"คุณได้ส่งคำตอบสำหรับแบบสอบถามนี้ไปแล้ว"`).
   - Step 5: Missing required Q2 is rejected (`400 VALIDATION_ERROR`); no response or participation record is written.
   - Step 6: Survey transitions to `CLOSED` (`200 OK`); `responseCount` remains `1` (unchanged by rejected attempts).
@@ -137,13 +155,13 @@ Only the agreed **Sprint 1** functionality is in scope for UAT acceptance:
 - **Numbered User Actions:**
   1. As `owner1@pollipop.local`, create `[UAT-03] Confidential Draft` and leave it in `DRAFT` status. Record `<UAT03_DRAFT_ID>`.
   2. Attempt to directly open `/responses/<UAT01_RESPONSE_ID>` (or `GET /api/responses/<UAT01_RESPONSE_ID>`) as `owner1@pollipop.local`.
-  3. Log Out and sign in as `owner2@pollipop.local`.
+  3. Click **`ออกจากระบบ`** and sign in as `owner2@pollipop.local`.
   4. Verify `/owner/surveys` does NOT list `owner1`'s surveys. Navigate directly to `/owner/surveys/<UAT01_SURVEY_ID>/summary` and test `GET /api/surveys/<UAT01_SURVEY_ID>/summary` or `POST /api/surveys/<UAT03_DRAFT_ID>/publish` as `owner2`.
-  5. Log Out and sign in as `student1@pollipop.local`.
+  5. Click **`ออกจากระบบ`** and sign in as `student1@pollipop.local`.
   6. Navigate directly to `/owner/surveys` and `/owner/surveys/<UAT01_SURVEY_ID>/summary`. Also verify `[UAT-03] Confidential Draft` does NOT appear on `/surveys` and `GET /api/surveys/<UAT03_DRAFT_ID>` is rejected.
-  7. Log Out and sign in as `student2@pollipop.local`.
+  7. Click **`ออกจากระบบ`** and sign in as `student2@pollipop.local`.
   8. Navigate directly to `/responses/<UAT01_RESPONSE_ID>` (or `GET /api/responses/<UAT01_RESPONSE_ID>`) belonging to `student1`.
-  9. Log Out (Anonymous) and navigate directly to `/owner/surveys` and `/surveys`, and call `GET /api/auth/me`.
+  9. Click **`ออกจากระบบ`** (Anonymous) and navigate directly to `/owner/surveys` and `/surveys`, and call `GET /api/auth/me`.
 - **Expected Results:**
   - Step 2: `OWNER` cannot inspect individual responses (`403 Forbidden`); owners may only view aggregate summaries (`AC-29`).
   - Step 4: `owner2` sees only their own surveys (`AC-17`); accessing or mutating `owner1`'s survey/summary returns `403 Forbidden` (`AC-16`, `AC-32`), and `[UAT-03] Confidential Draft` remains `DRAFT`.
@@ -162,16 +180,16 @@ Only the agreed **Sprint 1** functionality is in scope for UAT acceptance:
 - **Sequence / Independence:** Run immediately after `UAT-01`.
 - **Synthetic Inputs:** None (verifies persisted state from `UAT-01`).
 - **Numbered User Actions:**
-  1. Sign in as `student1@pollipop.local` and open `/surveys`, then open `/responses/<UAT01_RESPONSE_ID>`.
+  1. Sign in as `student1@pollipop.local` and open `/surveys`, then click **`ตรวจสอบคำตอบของฉัน`** (`/responses/<UAT01_RESPONSE_ID>`).
   2. Perform a **Hard Refresh** (`Ctrl+Shift+R` / `F5`).
-  3. Click **Log Out** in the top navigation bar.
+  3. Click **`ออกจากระบบ`** in the top navigation bar.
   4. Immediately click the browser **Back** button (`←`).
   5. Sign back in as `student1@pollipop.local` and check `/surveys` and `/responses/<UAT01_RESPONSE_ID>`.
-  6. Log Out, sign in as `owner1@pollipop.local`, open `/owner/surveys/<UAT01_SURVEY_ID>/summary`, and perform a **Hard Refresh**.
+  6. Click **`ออกจากระบบ`**, sign in as `owner1@pollipop.local`, open **`ดูผลสรุป (Summary)`** (`/owner/surveys/<UAT01_SURVEY_ID>/summary`), and perform a **Hard Refresh**.
 - **Expected Results:**
   - Step 2: Session remains valid (`GET /api/auth/me` → `200 OK`); submitted answers (`Daily`, rating `5`) persist intact.
   - Step 3–4: Logout clears `pollipop_sid` and deletes the DB session (`AC-06`); pressing browser **Back** immediately redirects back to `/login` without displaying cached survey or response data (`AC-38`, `Cache-Control: no-store`).
-  - Step 5: After re-login, `[UAT-01] Campus Study Space Feedback` still displays **Completed** and `/responses/<UAT01_RESPONSE_ID>` shows the exact persisted answers from Cloud SQL.
+  - Step 5: After re-login, `[UAT-01] Campus Study Space Feedback` still displays **`ตอบแล้ว`** and `/responses/<UAT01_RESPONSE_ID>` shows the exact persisted answers from Cloud SQL.
   - Step 6: Owner summary still shows `totalResponses = 1`, `Daily: 100.00%`, and `averageRating = 5.00` after hard refresh.
 
 ---
@@ -212,11 +230,11 @@ Only the agreed **Sprint 1** functionality is in scope for UAT acceptance:
   - Question 1 (`RATING`, `required: true`): `Food cleanliness rating (1-5)`
   - Respondent B Answer: `4`
 - **Numbered User Actions:**
-  1. Sign in as `owner1@pollipop.local`, create `[UAT-06] Anonymous Cafeteria Feedback` with mode `ANONYMOUS` and Q1 above, then **Publish** it.
-  2. Log Out and sign in as `student2@pollipop.local`.
-  3. Open `[UAT-06] Anonymous Cafeteria Feedback`, select rating `4`, and click **Submit**.
-  4. Return to `/surveys` and verify the survey shows **Completed** (with no individual `View My Submission` link exposed because it is anonymous), then attempt to submit again.
-  5. Log Out, sign in as `owner1@pollipop.local`, and open **View Summary** for `[UAT-06] Anonymous Cafeteria Feedback`.
+  1. Sign in as `owner1@pollipop.local`, click **`+ สร้างแบบสอบถามใหม่`**, create `[UAT-06] Anonymous Cafeteria Feedback` with mode `ANONYMOUS` and Q1 above, then click **`เผยแพร่ (Publish)`**.
+  2. Click **`ออกจากระบบ`** and sign in as `student2@pollipop.local`.
+  3. Open `[UAT-06] Anonymous Cafeteria Feedback`, select rating `4`, and click **`ส่งคำตอบแบบสอบถาม`**.
+  4. Return to `/surveys` and verify the survey shows **`ตอบแล้ว`** (with no individual **`ตรวจสอบคำตอบของฉัน`** link exposed because it is anonymous), then attempt to submit again.
+  5. Click **`ออกจากระบบ`**, sign in as `owner1@pollipop.local`, and open **`ดูผลสรุป (Summary)`** for `[UAT-06] Anonymous Cafeteria Feedback`.
 - **Expected Results:**
   - Step 3: Submission succeeds (`201 Created`).
   - Step 4: Repeat submission is blocked (`409 Conflict`, `ALREADY_SUBMITTED`) via `SurveyParticipation`, while individual identity is not linked (`responseId: null`, `AC-36`).
