@@ -93,4 +93,30 @@ describe('Feature F-01..F-04: Client UI Architecture & Logic Tests (Issue #9)', 
     handlePageShow(true);
     expect(refreshed).toBe(true);
   });
+
+  it('Cozy Room UI: detects campus survey categories accurately', async () => {
+    const { detectCategoryId } = await import('./components/NoticeBoard');
+    expect(detectCategoryId('ความพึงพอใจต่อห้องสมุดมหาวิทยาลัย')).toBe('library');
+    expect(detectCategoryId('ความคิดเห็นต่อโรงอาหาร')).toBe('canteen');
+    expect(detectCategoryId('ประสบการณ์ใช้ Wi-Fi ภายในมหาวิทยาลัย')).toBe('wifi');
+    expect(detectCategoryId('ความสนใจต่อกิจกรรมนักศึกษา')).toBe('activity');
+    expect(detectCategoryId('แบบสอบถามทั่วไป')).toBe('general');
+  });
+
+  it('Student Profile Card: provides all 5 pastel presets and safe defaults', async () => {
+    const { CARD_PRESETS, getDefaultCardConfig } = await import('./components/StudentProfileCard');
+    expect(Object.keys(CARD_PRESETS)).toEqual(['pink', 'blue', 'purple', 'mint', 'peach']);
+    const def = getDefaultCardConfig({
+      id: 'u1',
+      email: 'student1@pollipop.local',
+      name: 'Student 1',
+      role: 'RESPONDENT',
+      department: 'CPE',
+    });
+    expect(def.displayName).toBe('Student 1');
+    expect(def.faculty).toBe('CPE');
+    expect(def.preset).toBe('pink');
+    expect(def.pattern).toBe('grid');
+    expect(def.charm).toBe('bow');
+  });
 });
