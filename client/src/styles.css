@@ -42,8 +42,11 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-app);
   color: var(--text-main);
@@ -2142,7 +2145,7 @@ body {
 }
 
 .corkboard-ref-surface {
-  padding: 2.85rem 1.75rem 1.35rem 1.75rem;
+  padding: 1.5rem 1.65rem 1.35rem 1.65rem;
   background-color: #e4ccb0;
   background-image:
     radial-gradient(rgba(155, 118, 82, 0.2) 1.2px, transparent 1.2px),
@@ -2158,30 +2161,33 @@ body {
     radial-gradient(rgba(140, 115, 165, 0.14) 1.2px, transparent 1.2px);
 }
 
-/* Centered Hanging Header Plaque */
+/* Centered Top Header Plaque (Normal Flow — Physically Cannot Overlap Search Bar) */
 .board-hanging-plaque {
-  position: absolute;
-  top: -26px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative;
+  top: 0;
+  left: auto;
+  transform: none;
   z-index: 8;
+  width: fit-content;
+  max-width: calc(100% - 1.5rem);
+  margin: -24px auto 10px auto;
   background: #fffdf8;
   border: 2px solid #e7d1be;
-  border-radius: 18px;
-  padding: 0.55rem 2.35rem;
+  border-radius: 16px;
+  padding: 0.32rem 1.35rem;
   text-align: center;
   box-shadow:
-    inset 0 0 0 3px #fffdf8,
-    inset 0 0 0 4px rgba(235, 200, 180, 0.45),
-    0 6px 16px rgba(130, 90, 65, 0.14);
+    inset 0 0 0 2px #fffdf8,
+    inset 0 0 0 3px rgba(235, 200, 180, 0.45),
+    0 4px 12px rgba(130, 90, 65, 0.14);
 }
 
 [data-theme='dark'] .board-hanging-plaque {
   background: #2f2640;
   border-color: #5b486e;
   box-shadow:
-    inset 0 0 0 3px #2f2640,
-    inset 0 0 0 4px rgba(229, 155, 192, 0.3),
+    inset 0 0 0 2.5px #2f2640,
+    inset 0 0 0 3.5px rgba(229, 155, 192, 0.3),
     0 6px 18px rgba(0, 0, 0, 0.38);
 }
 
@@ -2189,28 +2195,30 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.65rem;
+  gap: 0.45rem;
 }
 
 .board-plaque-heading {
   margin: 0;
-  font-size: 1.28rem;
+  font-size: 1.04rem;
   font-weight: 700;
   color: var(--text-main);
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .plaque-sparkle {
-  font-size: 0.78rem;
+  font-size: 0.7rem;
   color: #e4a3bd;
 }
 
 .board-plaque-sub {
-  font-size: 0.68rem;
+  font-size: 0.6rem;
   font-weight: 600;
-  letter-spacing: 2px;
+  letter-spacing: 1.6px;
   color: var(--text-light);
-  margin-top: 0.15rem;
+  margin-top: 0.1rem;
+  white-space: nowrap;
 }
 
 /* Pastel Bunting Flags Top-Right */
@@ -4799,9 +4807,53 @@ body {
   color: #1e3a5f;
 }
 
-[data-room-style='gamer'] .ref-plaque-bow,
+[data-room-style='gamer'] .corkboard-ref-surface {
+  background-color: #dbe6f2;
+  background-image: radial-gradient(rgba(71, 85, 105, 0.2) 1.4px, transparent 1.4px);
+}
+
+[data-room-style='gamer'][data-theme='dark'] .corkboard-ref-surface {
+  background-color: #1e293b;
+  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1.4px, transparent 1.4px);
+}
+
+[data-room-style='gamer'] .board-hanging-plaque {
+  background: #f8fafc;
+  border-color: #93c5fd;
+}
+
+[data-room-style='gamer'] .cookie-plaque-bow,
 [data-room-style='gamer'] .board-corner-cluster {
   display: none;
+}
+
+@media (max-width: 768px) {
+  .corkboard-ref-surface {
+    padding: 1rem 0.9rem 1.1rem 0.9rem;
+  }
+
+  .board-hanging-plaque {
+    margin: -18px auto 8px auto;
+    padding: 0.26rem 0.95rem;
+  }
+
+  .board-plaque-heading {
+    font-size: 0.9rem;
+  }
+
+  .board-plaque-sub {
+    font-size: 0.52rem;
+    letter-spacing: 1px;
+  }
+
+  .board-bunting {
+    display: none;
+  }
+
+  .board-inline-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 [data-room-style='gamer'] .bunting-1 {
@@ -4888,7 +4940,20 @@ body {
   }
 
   .navbar {
-    padding: 0.55rem 0.85rem;
+    padding: 0.55rem 0.75rem;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .navbar-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.35rem;
+  }
+
+  .nav-pill-btn {
+    padding: 0.28rem 0.6rem;
+    font-size: 0.74rem;
   }
 
   .nav-links {
@@ -4941,5 +5006,155 @@ body {
 
   .login-brand-title {
     font-size: 2rem !important;
+  }
+}
+
+
+/* =========================================================================
+   IPHONE / MOBILE FIX FOR PROFILE CARD PAGE (/profile) & SLIM NAVBAR
+   ========================================================================= */
+@media (max-width: 960px) {
+  .collectible-editor-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 1.1rem;
+  }
+
+  .profile-preview-panel,
+  .profile-form-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Slim, Clean 2-Row Mobile Navbar */
+  .navbar {
+    position: sticky;
+    top: 0;
+    padding: 0.45rem 0.75rem;
+    gap: 0.4rem;
+  }
+
+  .navbar-right {
+    gap: 0.35rem;
+  }
+
+  .nav-user-info {
+    display: none !important;
+  }
+
+  .nav-user {
+    gap: 0.35rem;
+  }
+
+  .nav-user .btn {
+    white-space: nowrap;
+    padding: 0.25rem 0.55rem !important;
+    font-size: 0.72rem !important;
+  }
+
+  .navbar-controls {
+    gap: 0.3rem;
+  }
+
+  .nav-pill-btn {
+    padding: 0.25rem 0.55rem;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  /* Collectible Profile Card Fits 100% Inside 375px-430px iPhones */
+  .container {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .collectible-preview-stage {
+    padding: 0.45rem;
+    border-radius: 20px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .collectible-card {
+    max-width: 100%;
+    border-radius: 18px;
+  }
+
+  .collectible-card.is-full .collectible-lace-inner {
+    padding: 0.65rem 0.7rem;
+  }
+
+  .collectible-corner-bow svg {
+    width: 56px !important;
+    height: auto !important;
+  }
+
+  .collectible-header {
+    padding-right: 2.5rem;
+    gap: 0.35rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .collectible-brand-badge {
+    padding: 0.1rem 0.45rem 0.1rem 0.25rem;
+  }
+
+  .collectible-brand-text {
+    font-size: 0.95rem;
+  }
+
+  .collectible-title-ribbon {
+    font-size: 0.6rem;
+    padding: 0.14rem 0.48rem;
+  }
+
+  .collectible-main {
+    grid-template-columns: 78px minmax(0, 1fr) !important;
+    gap: 0.55rem;
+  }
+
+  .collectible-info-col {
+    min-width: 0;
+    gap: 0.32rem;
+  }
+
+  .collectible-name-strip,
+  .collectible-meta-strip,
+  .collectible-bio-strip {
+    padding: 0.28rem 0.48rem;
+    border-radius: 8px;
+  }
+
+  .collectible-name-value {
+    font-size: 0.9rem;
+    white-space: normal;
+    word-break: break-word;
+  }
+
+  .collectible-meta-row {
+    font-size: 0.68rem;
+  }
+
+  .collectible-bio-text {
+    font-size: 0.68rem;
+  }
+
+  .collectible-wax-stamp svg {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  .profile-form-card {
+    padding: 1rem !important;
+  }
+
+  .editor-tab-bar {
+    gap: 0.3rem;
+  }
+
+  .editor-tab-btn {
+    padding: 0.34rem 0.68rem;
+    font-size: 0.78rem;
   }
 }

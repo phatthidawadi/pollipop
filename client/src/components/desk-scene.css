@@ -76,7 +76,7 @@
 .stage-wall-title h1 {
   margin: 0.05rem 0 0 0;
   font-family: 'Caveat', 'Prompt', cursive;
-  font-size: clamp(1.7rem, 3.6cqi, 2.75rem);
+  font-size: clamp(0.82rem, 3.4cqi, 2.7rem);
   font-weight: 700;
   color: #7c3558;
   line-height: 1.05;
@@ -87,8 +87,8 @@
 }
 
 .stage-wall-title p {
-  margin: 0.2rem 0 0 0;
-  font-size: clamp(0.7rem, 1.15cqi, 0.9rem);
+  margin: 0.12rem 0 0 0;
+  font-size: clamp(0.42rem, 1.1cqi, 0.9rem);
   color: #7d596d;
   font-weight: 500;
 }
@@ -964,67 +964,305 @@
   }
 }
 
-/* Mobile Phone View (<= 768px): Touch-First Cozy Desk Grid */
+/* Mobile Phone View (<= 768px): Show Real Illustrated Desk + Easy Quick-Tap Tray Below */
 @media (max-width: 768px) {
   .desk-stage-aspect {
+    display: block;
+    max-width: 100%;
+    border-radius: 18px;
+    margin-bottom: 0.75rem;
+  }
+
+  .stage-plaque,
+  .stage-hover-pill,
+  .stage-bottom-hint,
+  .smon-notes,
+  .scal-grid {
+    display: none !important;
+  }
+
+  .smon-screen {
+    min-height: 54px;
+    padding: 5px;
+    justify-content: center;
+  }
+
+  .room-customize-pill {
+    top: 8px;
+    right: 8px;
+    font-size: 0.68rem;
+    padding: 0.22rem 0.6rem;
+  }
+
+  .mobile-room-wall {
     display: none;
   }
 
   .desk-page-container {
-    padding: 0.75rem 0.85rem 1.25rem 0.85rem !important;
+    padding: 0.55rem 0.65rem calc(1rem + env(safe-area-inset-bottom, 0px)) 0.65rem !important;
   }
 
   .desk-mobile-grid {
     display: block;
-    background: var(--surface);
+    background: var(--mobile-wall, var(--surface));
     border: 1.5px solid var(--border-card);
     border-radius: 22px;
-    padding: 1.1rem;
+    padding: 1rem;
     box-shadow: var(--shadow-card);
   }
 
   .desk-mobile-header {
     text-align: left;
-    margin-bottom: 1rem;
+    margin-bottom: 0.85rem;
   }
 
   .desk-mobile-top-row {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 0.5rem;
   }
 
   .desk-mobile-style-btn {
     border: 1.5px solid var(--accent-plum);
-    background: var(--accent-pink-pill);
+    background: rgba(255, 255, 255, 0.92);
     color: var(--accent-plum-dark);
     font-family: inherit;
     font-size: 0.78rem;
     font-weight: 700;
-    padding: 0.34rem 0.85rem;
+    padding: 0.4rem 0.85rem;
     border-radius: 999px;
     cursor: pointer;
     flex-shrink: 0;
   }
 
+  [data-theme='dark'] .desk-mobile-style-btn {
+    background: #2f2544;
+    color: #f6d5ea;
+  }
+
   .desk-mobile-title {
-    font-size: 1.25rem;
+    font-size: 1.18rem;
     font-weight: 700;
-    color: var(--accent-plum-dark);
+    color: var(--text-main);
     line-height: 1.25;
   }
 
   .desk-mobile-sub {
-    margin: 0.3rem 0 0 0;
-    font-size: 0.84rem;
+    margin: 0.2rem 0 0 0;
+    font-size: 0.8rem;
     color: var(--text-muted);
+    line-height: 1.4;
   }
 
+  /* Mobile Cozy Room Hero: Mini Window + Live Monitor */
+  .mobile-desk-hero {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-bottom: 0.8rem;
+  }
+
+  .mobile-mini-window {
+    width: 100%;
+    border: 2px solid rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.72);
+    border-radius: 16px;
+    padding: 6px;
+    cursor: pointer;
+    font-family: inherit;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  [data-theme='dark'] .mobile-mini-window {
+    background: #2c2340;
+    border-color: #4a3c66;
+  }
+
+  .mwin-sky {
+    position: relative;
+    height: 68px;
+    border-radius: 11px;
+    overflow: hidden;
+  }
+
+  .mwin-sky.day {
+    background: linear-gradient(180deg, #8ecbf9 0%, #c8e9ff 72%, #e0f2da 100%);
+  }
+
+  .mwin-sky.night {
+    background: linear-gradient(180deg, #171436 0%, #2d245c 70%, #44316b 100%);
+  }
+
+  .mwin-sun {
+    position: absolute;
+    top: 10px;
+    right: 26%;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ffe699;
+    box-shadow: 0 0 12px rgba(255, 230, 153, 0.9);
+  }
+
+  .mwin-cloud {
+    position: absolute;
+    top: 26px;
+    left: 28%;
+    width: 44px;
+    height: 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.9);
+  }
+
+  .mwin-moon {
+    position: absolute;
+    top: 12px;
+    right: 26%;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    box-shadow: -6px 3px 0 0 #fff4be;
+  }
+
+  .mwin-star {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #fff9d6;
+  }
+
+  .mwin-star.s1 { top: 18px; left: 32%; }
+  .mwin-star.s2 { top: 38px; left: 48%; }
+
+  .mwin-curtain {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 20%;
+    background: #ffdce9;
+    transition: width 0.3s ease;
+  }
+
+  .desk-canvas-shell.style-gamer .mwin-curtain {
+    background: #c6daf0;
+  }
+
+  .mwin-curtain.left { left: 0; }
+  .mwin-curtain.right { right: 0; }
+  .mobile-mini-window.is-closed .mwin-curtain { width: 51%; }
+
+  .mwin-caption {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  /* Live Mini Monitor */
+  .mobile-mini-monitor {
+    width: 100%;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    font-family: inherit;
+    text-align: left;
+  }
+
+  .mmon-bezel {
+    border-radius: 18px;
+    padding: 8px;
+    background: linear-gradient(160deg, #ffd4e7 0%, #f2a2c4 100%);
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 8px 18px rgba(140, 88, 118, 0.16);
+  }
+
+  .desk-canvas-shell.style-gamer .mmon-bezel {
+    background: linear-gradient(160deg, #4b5d7a 0%, #243046 100%);
+    border-color: #88a4cc;
+  }
+
+  .mmon-screen {
+    border-radius: 12px;
+    background: #dfbe93;
+    padding: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+
+  [data-theme='dark'] .mmon-screen {
+    background: #2f2542;
+  }
+
+  .desk-canvas-shell.style-gamer .mmon-screen {
+    background: #dbe6f2;
+  }
+
+  .desk-canvas-shell.style-gamer[data-theme='dark'] .mmon-screen {
+    background: #1e293b;
+  }
+
+  .mmon-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .mmon-head strong {
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--accent-plum-dark);
+    padding: 0.08rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+  }
+
+  .mmon-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
+  }
+
+  .mmon-chip {
+    background: #fffdf8;
+    color: #362e42;
+    border-radius: 8px;
+    padding: 0.45rem 0.5rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .mmon-chip.c1 {
+    background: #eef7ff;
+  }
+
+  .mmon-cta {
+    align-self: center;
+    background: var(--accent-plum);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 0.28rem 1rem;
+    border-radius: 999px;
+  }
+
+  /* 2x2 Desk Object Cards */
   .desk-mobile-cards {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 0.75rem;
+    gap: 0.65rem;
   }
 
   .desk-mobile-tile {
@@ -1032,33 +1270,141 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.35rem;
+    gap: 0.3rem;
     min-height: 112px;
-    padding: 0.95rem 0.65rem;
-    border-radius: 18px;
-    border: 1.5px solid var(--border-subtle);
-    background: var(--surface-alt);
+    padding: 0.8rem 0.55rem;
+    border-radius: 16px;
+    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.88);
     color: var(--text-main);
     font-family: inherit;
     cursor: pointer;
     text-align: center;
+    box-shadow: 0 4px 12px rgba(135, 92, 118, 0.1);
     -webkit-tap-highlight-color: transparent;
   }
 
-  .desk-mobile-tile.primary {
-    grid-column: 1 / -1;
-    min-height: 118px;
-    background: var(--accent-pink-pill);
-    border-color: var(--accent-plum);
+  [data-theme='dark'] .desk-mobile-tile {
+    background: rgba(45, 36, 68, 0.88);
+    border-color: #4f4170;
   }
 
   .desk-mobile-tile strong {
-    font-size: 0.9rem;
+    font-size: 0.86rem;
+    line-height: 1.25;
   }
 
   .desk-mobile-tile span {
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     color: var(--text-muted);
+  }
+
+  .mtile-ellipsis {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mtile-cal-badge {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1.5px solid var(--border-card);
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mtile-cal-badge span {
+    width: 100%;
+    background: var(--accent-plum);
+    color: #ffffff;
+    font-size: 0.58rem;
+    font-weight: 700;
+    padding: 1px 0;
+  }
+
+  .mtile-cal-badge strong {
+    font-size: 1rem;
+    color: #362e42;
+    line-height: 1.3;
+  }
+
+  .mtile-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid var(--accent-plum);
+    background: var(--accent-pink-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--accent-plum-dark);
+  }
+
+  .mtile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .mtile-icon-box {
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Large Phones / Phablets / Foldables (520px - 768px) */
+@media (min-width: 520px) and (max-width: 768px) {
+  .mobile-desk-hero {
+    grid-template-columns: 165px 1fr;
+    align-items: stretch;
+  }
+
+  .mwin-sky {
+    height: 100%;
+    min-height: 112px;
+  }
+
+  .desk-mobile-cards {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Small Compact Phones (<= 375px — iPhone SE / iPhone mini) */
+@media (max-width: 375px) {
+  .desk-mobile-grid {
+    padding: 0.75rem;
+    border-radius: 18px;
+  }
+
+  .desk-mobile-title {
+    font-size: 1.05rem;
+  }
+
+  .mmon-list {
+    grid-template-columns: 1fr;
+  }
+
+  .desk-mobile-cards {
+    gap: 0.5rem;
+  }
+
+  .desk-mobile-tile {
+    min-height: 100px;
+    padding: 0.65rem 0.45rem;
+  }
+
+  .desk-mobile-tile strong {
+    font-size: 0.8rem;
   }
 }
 
@@ -1673,5 +2019,281 @@
 @media (max-width: 560px) {
   .room-style-cards {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* Mobile Real Room Wall + Cream-Wood Desk Tabletop Architecture */
+@media (max-width: 768px) {
+  .desk-mobile-grid {
+    padding: 0 !important;
+    overflow: hidden;
+  }
+
+  .mobile-room-wall {
+    background: var(--mobile-wall, #fbe5ee);
+    padding: 1rem 0.9rem 0.65rem 0.9rem;
+  }
+
+  .mmon-stand {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .mmon-neck {
+    width: 36px;
+    height: 12px;
+    background: linear-gradient(180deg, #e799bc, #f4b7d3);
+  }
+
+  .mmon-foot {
+    width: 96px;
+    height: 8px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffd9ea, #eca4c4);
+    box-shadow: 0 4px 8px rgba(135, 86, 114, 0.2);
+  }
+
+  .desk-canvas-shell.style-gamer .mmon-neck,
+  .desk-canvas-shell.style-gamer .mmon-foot {
+    background: linear-gradient(180deg, #4b5d7a, #2c384f);
+  }
+
+  .mobile-wood-tabletop {
+    position: relative;
+    background: linear-gradient(180deg, #faf1ec 0%, #f2e1d8 78%, #ead4c8 100%);
+    border-top: 2px solid rgba(255, 255, 255, 0.92);
+    padding: 0.9rem 0.85rem 1.35rem 0.85rem;
+    box-shadow: inset 0 8px 18px rgba(165, 118, 134, 0.12);
+  }
+
+  [data-theme='dark'] .mobile-wood-tabletop {
+    background: linear-gradient(180deg, #2d2440 0%, #231b34 100%);
+    border-top-color: #4a3c66;
+  }
+
+  .mobile-desk-mat-strip {
+    height: 10px;
+    width: 68%;
+    margin: -0.45rem auto 0.7rem auto;
+    border-radius: 999px;
+    background-color: #fff5f9;
+    background-image: linear-gradient(90deg, rgba(244, 162, 198, 0.45) 8px, transparent 8px);
+    background-size: 16px 16px;
+    border: 1px solid #f2bdd5;
+  }
+
+  .desk-canvas-shell.style-gamer .mobile-desk-mat-strip {
+    background-color: #e5eef8;
+    background-image: linear-gradient(90deg, rgba(112, 148, 192, 0.4) 8px, transparent 8px);
+    border-color: #b7cde6;
+  }
+
+  .mobile-desk-lip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 11px;
+    background: linear-gradient(180deg, #e5d0c7 0%, #d3bab0 100%);
+  }
+
+  [data-theme='dark'] .mobile-desk-lip {
+    background: linear-gradient(180deg, #352a4c 0%, #241b36 100%);
+  }
+}
+
+
+/* =========================================================================
+   TRUE PROPORTIONAL CQI SCALING INSIDE DESK STAGE (ZERO OVERFLOW ON ANY DEVICE)
+   ========================================================================= */
+.desk-stage-aspect .smon-bezel {
+  padding: clamp(4px, 0.9cqi, 12px);
+  border-radius: clamp(8px, 1.8cqi, 22px);
+}
+
+.desk-stage-aspect .smon-screen {
+  min-height: clamp(44px, 15.5cqi, 215px);
+  padding: clamp(3px, 0.85cqi, 12px);
+  border-radius: clamp(5px, 1.1cqi, 14px);
+  gap: clamp(2px, 0.6cqi, 9px);
+}
+
+.desk-stage-aspect .smon-neck {
+  width: clamp(16px, 4.8cqi, 62px);
+  height: clamp(6px, 1.7cqi, 22px);
+}
+
+.desk-stage-aspect .smon-foot {
+  width: clamp(44px, 12.8cqi, 164px);
+  height: clamp(4px, 1.1cqi, 14px);
+}
+
+.desk-stage-aspect .slamp-shade {
+  width: clamp(28px, 7.6cqi, 92px);
+  height: clamp(19px, 5.2cqi, 62px);
+}
+
+.desk-stage-aspect .slamp-ribbon {
+  height: clamp(3px, 0.75cqi, 9px);
+}
+
+.desk-stage-aspect .slamp-bow svg {
+  width: clamp(10px, 2.5cqi, 32px);
+  height: auto;
+}
+
+.desk-stage-aspect .slamp-chain {
+  top: clamp(18px, 5cqi, 60px);
+  right: clamp(7px, 1.8cqi, 22px);
+  height: clamp(6px, 1.5cqi, 18px);
+}
+
+.desk-stage-aspect .slamp-stem {
+  width: clamp(4px, 1cqi, 12px);
+  height: clamp(11px, 3cqi, 36px);
+}
+
+.desk-stage-aspect .slamp-base {
+  width: clamp(20px, 5.3cqi, 64px);
+  height: clamp(5px, 1.25cqi, 15px);
+}
+
+.desk-stage-aspect .sprop-jar {
+  margin-left: clamp(4px, 1.1cqi, 14px);
+}
+
+.desk-stage-aspect .sprop-jar-lid {
+  width: clamp(12px, 3.3cqi, 40px);
+  height: clamp(4px, 1.1cqi, 13px);
+}
+
+.desk-stage-aspect .sprop-jar-bow svg {
+  width: clamp(9px, 2.2cqi, 28px);
+  height: auto;
+}
+
+.desk-stage-aspect .sprop-jar-body {
+  width: clamp(22px, 6cqi, 72px);
+  height: clamp(19px, 5.2cqi, 62px);
+  border-radius: clamp(5px, 1.3cqi, 16px) clamp(5px, 1.3cqi, 16px) clamp(7px, 1.8cqi, 22px) clamp(7px, 1.8cqi, 22px);
+}
+
+.desk-stage-aspect .sprop-jar-body svg,
+.desk-stage-aspect .sprop-treats svg,
+.desk-stage-aspect .sprop-gamer-cluster svg {
+  width: clamp(12px, 3.4cqi, 44px);
+  height: auto;
+}
+
+.desk-stage-aspect .sprop-plate {
+  margin-left: clamp(-78px, -6.5cqi, -22px);
+  margin-bottom: clamp(-8px, -0.7cqi, -2px);
+}
+
+.desk-stage-aspect .sprop-dish {
+  width: clamp(28px, 7.3cqi, 88px);
+  height: clamp(5px, 1.2cqi, 14px);
+}
+
+.desk-stage-aspect .scard-lanyard {
+  left: clamp(-18px, -1.4cqi, -5px);
+  top: clamp(2px, 0.6cqi, 8px);
+  width: clamp(14px, 4.1cqi, 50px);
+  height: clamp(20px, 6cqi, 74px);
+  border-width: clamp(2px, 0.65cqi, 8px);
+}
+
+.desk-stage-aspect .scard-sleeve {
+  padding: clamp(2px, 0.65cqi, 8px);
+  border-radius: clamp(5px, 1.3cqi, 16px);
+  overflow: hidden;
+}
+
+.desk-stage-aspect .scard-bow {
+  top: clamp(-15px, -1.2cqi, -4px);
+  right: clamp(-13px, -1cqi, -3px);
+}
+
+.desk-stage-aspect .scard-bow svg {
+  width: clamp(12px, 3.8cqi, 48px);
+  height: auto;
+}
+
+.desk-stage-aspect .scard-inner {
+  padding: clamp(2px, 0.65cqi, 8px);
+  gap: clamp(2px, 0.7cqi, 9px);
+  border-radius: clamp(4px, 0.9cqi, 11px);
+  overflow: hidden;
+}
+
+.desk-stage-aspect .scard-photo {
+  width: clamp(14px, 4.4cqi, 54px);
+  height: clamp(18px, 5.4cqi, 66px);
+  border-radius: clamp(3px, 0.65cqi, 8px);
+  font-size: clamp(0.45rem, 1.1cqi, 1.2rem);
+}
+
+.desk-stage-aspect .snb-open {
+  height: clamp(24px, 7.6cqi, 92px);
+  padding: clamp(2px, 0.55cqi, 7px);
+  border-radius: clamp(4px, 0.9cqi, 11px);
+  overflow: hidden;
+}
+
+.desk-stage-aspect .snb-page {
+  padding: clamp(2px, 0.65cqi, 8px);
+  gap: clamp(2px, 0.55cqi, 7px);
+  overflow: hidden;
+}
+
+.desk-stage-aspect .snb-st-l svg,
+.desk-stage-aspect .snb-st-r svg {
+  width: clamp(7px, 1.9cqi, 24px);
+  height: auto;
+}
+
+.desk-stage-aspect .scal-body {
+  padding: clamp(2px, 0.6cqi, 7px);
+  border-radius: clamp(4px, 1cqi, 12px);
+  overflow: hidden;
+}
+
+.desk-stage-aspect .swin-frame {
+  border-width: clamp(2px, 0.35cqi, 4px);
+  padding: clamp(2px, 0.4cqi, 5px) clamp(2px, 0.4cqi, 5px) 0 clamp(2px, 0.4cqi, 5px);
+  border-radius: clamp(24px, 8cqi, 96px) clamp(24px, 8cqi, 96px) 5px 5px;
+}
+
+.desk-stage-aspect .swin-glass {
+  border-radius: clamp(20px, 7.5cqi, 90px) clamp(20px, 7.5cqi, 90px) 3px 3px;
+}
+
+.desk-stage-aspect .swin-sill {
+  height: clamp(4px, 0.85cqi, 10px);
+  margin: 0 clamp(-8px, -0.65cqi, -2px);
+}
+
+/* On Phones (<= 640px): Keep Desk Stage Crisp Without Oversized Micro-Text Overflow */
+@media (max-width: 640px) {
+  .stage-wall-bow,
+  .stage-wall-title p,
+  .smon-plaque,
+  .snb-task-preview,
+  .snb-title,
+  .snb-sub,
+  .scard-info span,
+  .scal-head {
+    display: none !important;
+  }
+
+  .scard-info strong {
+    font-size: 0.48rem;
+  }
+
+  .smon-cta {
+    font-size: 0.5rem;
+    padding: 2px 7px;
   }
 }

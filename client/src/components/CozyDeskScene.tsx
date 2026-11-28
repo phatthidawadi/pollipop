@@ -756,55 +756,145 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
       </div>
 
       {/* =================================================================
-          MOBILE FALLBACK: CLEAN EASY-TO-TAP DESK ITEM GRID (<= 768px)
+          MOBILE COZY DESK SCENE (<= 768px, Real Wall -> Monitor -> Wood Desk)
          ================================================================= */}
-      <div className="desk-mobile-grid">
-        <div className="desk-mobile-header">
-          <div className="desk-mobile-top-row">
-            <div className="desk-mobile-title">
-              {lang === 'th' ? 'มุมโต๊ะทำงาน Pollipop' : 'Your little campus corner'}
+      <div
+        className="desk-mobile-grid"
+        style={
+          {
+            '--mobile-wall': isDark ? '#1e172f' : roomPrefs.wallColor,
+          } as React.CSSProperties
+        }
+      >
+        {/* UPPER ROOM WALL: Header + Mini Window + Monitor Perched at Desk Back */}
+        <div className="mobile-room-wall">
+          <div className="desk-mobile-header">
+            <div className="desk-mobile-top-row">
+              <div>
+                <div className="desk-mobile-title">
+                  {lang === 'th' ? 'มุมโต๊ะทำงาน Pollipop' : 'Your Campus Desk'}
+                </div>
+                <p className="desk-mobile-sub">{t('deskSubtitleHint')}</p>
+              </div>
+              <button
+                type="button"
+                className="desk-mobile-style-btn"
+                onClick={() => setRoomModalOpen(true)}
+              >
+                {t('roomSetupBtn')}
+              </button>
             </div>
+          </div>
+
+          <div className="mobile-desk-hero">
+            {/* Live Interactive Mini Window on Wall */}
             <button
               type="button"
-              className="desk-mobile-style-btn"
-              onClick={() => setRoomModalOpen(true)}
+              className={`mobile-mini-window ${curtainClosed ? 'is-closed' : 'is-open'}`}
+              onClick={toggleCurtain}
+              aria-pressed={curtainClosed}
+              aria-label={t('deskLabelWindow')}
             >
-              {t('roomSetupBtn')}
+              <div className={`mwin-sky ${isDark ? 'night' : 'day'}`}>
+                {!isDark ? (
+                  <>
+                    <span className="mwin-sun" />
+                    <span className="mwin-cloud" />
+                  </>
+                ) : (
+                  <>
+                    <span className="mwin-moon" />
+                    <span className="mwin-star s1" />
+                    <span className="mwin-star s2" />
+                  </>
+                )}
+                <span className="mwin-curtain left" />
+                <span className="mwin-curtain right" />
+              </div>
+              <span className="mwin-caption">
+                {curtainClosed ? t('curtainTapOpen') : t('curtainTapClose')}
+              </span>
+            </button>
+
+            {/* Live Monitor Sitting on Desk */}
+            <button
+              type="button"
+              className="mobile-mini-monitor"
+              onClick={handleOpenComputer}
+            >
+              <div className="mmon-bezel">
+                <div className="mmon-screen">
+                  <div className="mmon-head">
+                    <span>{t('deskScreenHeader')}</span>
+                    <strong>{surveys.length}</strong>
+                  </div>
+                  <div className="mmon-list">
+                    {previewSurveys.slice(0, 2).map((s, idx) => (
+                      <div key={s.id} className={`mmon-chip c${idx}`}>
+                        {localizeSampleText(s.title)}
+                      </div>
+                    ))}
+                  </div>
+                  <span className="mmon-cta">{t('deskLabelComputer')} ›</span>
+                </div>
+              </div>
+              <div className="mmon-stand" aria-hidden="true">
+                <span className="mmon-neck" />
+                <span className="mmon-foot" />
+              </div>
             </button>
           </div>
-          <p className="desk-mobile-sub">{t('deskSubtitleHint')}</p>
         </div>
-        <div className="desk-mobile-cards">
-          <button type="button" className="desk-mobile-tile primary" onClick={handleOpenComputer}>
-            {isGamer ? <GamepadProp size={42} /> : <PuffyLollipopCharm size={36} />}
-            <strong>{t('deskLabelComputer')}</strong>
-            <span>{surveys.length} {t('surveysCountSuffix')}</span>
-          </button>
-          <button type="button" className="desk-mobile-tile" onClick={() => setCalendarOpen(true)}>
-            <PuffyStarCharm size={32} />
-            <strong>{t('deskLabelCalendar')}</strong>
-            <span>{calDay} {lang === 'th' ? TH_MONTHS_SHORT[calMonth] : EN_MONTHS_SHORT[calMonth]}</span>
-          </button>
-          <button type="button" className="desk-mobile-tile" onClick={() => setCardModalOpen(true)}>
-            {isGamer ? <HeadsetProp size={34} /> : <PuffyBowCharm size={34} />}
-            <strong>{t('deskLabelCard')}</strong>
-            <span>{savedCard.displayName}</span>
-          </button>
-          <button type="button" className="desk-mobile-tile" onClick={handleOpenNotebook}>
-            <PuffyWrappedCandyCharm size={34} tone="blue" />
-            <strong>{t('deskLabelPlanner')}</strong>
-            <span>{calendarConfig.tasks.length} {t('plannerDoneCount')}</span>
-          </button>
-          <button type="button" className="desk-mobile-tile" onClick={toggleTheme}>
-            {isGamer ? <CoffeeMugProp size={32} /> : <PuffyPuddingCharm size={32} />}
-            <strong>{t('deskLabelLamp')}</strong>
-            <span>{isDark ? t('darkMode') : t('lightMode')}</span>
-          </button>
-          <button type="button" className="desk-mobile-tile" onClick={toggleCurtain}>
-            <PuffyMacaronCharm size={32} />
-            <strong>{t('deskLabelWindow')}</strong>
-            <span>{curtainClosed ? t('curtainTapOpen') : t('curtainTapClose')}</span>
-          </button>
+
+        {/* LOWER CREAM-WOOD DESK SURFACE WITH DESK OBJECTS SITTING ON IT */}
+        <div className="mobile-wood-tabletop">
+          <div className="mobile-desk-mat-strip" aria-hidden="true" />
+          <div className="desk-mobile-cards">
+            {/* Calendar Card */}
+            <button type="button" className="desk-mobile-tile" onClick={() => setCalendarOpen(true)}>
+              <div className="mtile-cal-badge">
+                <span>{lang === 'th' ? TH_MONTHS_SHORT[calMonth] : EN_MONTHS_SHORT[calMonth]}</span>
+                <strong>{calDay}</strong>
+              </div>
+              <strong>{t('deskLabelCalendar')}</strong>
+              <span>{calYear}</span>
+            </button>
+
+            {/* Student Profile Card */}
+            <button type="button" className="desk-mobile-tile" onClick={() => setCardModalOpen(true)}>
+              <div className="mtile-avatar">
+                {savedCard.photoDataUrl ? (
+                  <img src={savedCard.photoDataUrl} alt={savedCard.displayName} />
+                ) : (
+                  <span>{(savedCard.displayName || 'S').charAt(0).toUpperCase()}</span>
+                )}
+              </div>
+              <strong>{t('deskLabelCard')}</strong>
+              <span className="mtile-ellipsis">{savedCard.displayName}</span>
+            </button>
+
+            {/* My Planner Card */}
+            <button type="button" className="desk-mobile-tile" onClick={handleOpenNotebook}>
+              <div className="mtile-icon-box">
+                {isGamer ? <GamepadProp size={36} /> : <PuffyLollipopCharm size={32} />}
+              </div>
+              <strong>{t('deskLabelPlanner')}</strong>
+              <span>
+                {calendarConfig.tasks.filter((tk) => tk.done).length}/{calendarConfig.tasks.length}{' '}
+                {t('plannerDoneCount')}
+              </span>
+            </button>
+
+            {/* Day / Night Lamp Card */}
+            <button type="button" className="desk-mobile-tile" onClick={toggleTheme}>
+              <div className="mtile-icon-box">
+                {isGamer ? <CoffeeMugProp size={32} /> : <PuffyBowCharm size={32} />}
+              </div>
+              <strong>{t('deskLabelLamp')}</strong>
+              <span>{isDark ? t('darkMode') : t('lightMode')}</span>
+            </button>
+          </div>
+          <div className="mobile-desk-lip" aria-hidden="true" />
         </div>
       </div>
 
