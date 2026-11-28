@@ -7,8 +7,8 @@
 - **Student 2 (Collaborator / Reviewer):** ปทิตญา แก้ววิเชียร (Patitaya Kaewwichian) — `67070505220` (`@lmaybelgracel`)  
 
 **Independent UAT Partner Team:** ทีม `แพรและแพรว` (`Pocket48`, `https://github.com/il0lk3/pocKet48`)  
-- **Partner Tester 1:** นายธนาการ พหุลรัตน์ (`@Achikan`)  
-- **Partner Tester 2:** นางสาวอชิรญา อินตา (`@il0lk3`)  
+- **Partner Tester 1:** นายธนาการ พหุลรัตน์ (`@il0lk3`)  
+- **Partner Tester 2:** นางสาวอชิรญา อินตา (`@Achikan`)  
 
 **Linked Issue:** Issue 19 (`#42`, label `lab6`)
 
