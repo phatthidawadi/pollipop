@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.1 (Updated for Lab 7 Sprint 1 Maintenance — `CR-01: closesAt` Automatic Deadline Enforcement)  
+**Document Version:** 1.2 (Updated for Deliverable 2 — `F-05` Draft Editing, `F-06` Cozy UI & Anonymous Flow, `F-07` Dept Eligibility & Extended Question Types, `F-08` CSV Export)  
 
 ---
 
@@ -94,7 +94,7 @@ erDiagram
         string description
         enum status "DRAFT | PUBLISHED | CLOSED"
         enum mode "IDENTIFIED | ANONYMOUS"
-        string targetDepartment "Nullable for Sprint 2"
+        string targetDepartment "Nullable (All Depts) or CPE/ECE/ISE/CRE (F-07)"
         datetime closesAt "Optional UTC deadline (Lab 7 CR-01; null = manual close)"
         string ownerId FK
         datetime createdAt
@@ -136,9 +136,10 @@ erDiagram
         string id PK
         string responseId FK
         string questionId FK
-        string optionId FK "Nullable for RATING / text"
+        string optionId FK "Nullable for RATING / MULTIPLE_CHOICE / SHORT_TEXT"
+        string[] selectedOptionIds "PostgreSQL TEXT[] for MULTIPLE_CHOICE (F-07 Option B)"
         int ratingValue "Nullable for choices / text (1..5)"
-        string textValue "Nullable for future text"
+        string textValue "Nullable; SHORT_TEXT max 1000 chars (F-07)"
     }
 ```
 
@@ -287,16 +288,17 @@ model Response {
 }
 
 model Answer {
-  id          String        @id @default(cuid())
-  responseId  String
-  questionId  String
-  optionId    String?
-  ratingValue Int?
-  textValue   String?
+  id                String        @id @default(cuid())
+  responseId        String
+  questionId        String
+  optionId          String?
+  selectedOptionIds String[]      @default([])
+  ratingValue       Int?
+  textValue         String?
 
-  response    Response      @relation(fields: [responseId], references: [id], onDelete: Cascade)
-  question    Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  option      ChoiceOption? @relation(fields: [optionId], references: [id], onDelete: SetNull)
+  response          Response      @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question          Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  option            ChoiceOption? @relation(fields: [optionId], references: [id], onDelete: SetNull)
 
   @@unique([responseId, questionId])
   @@index([responseId])
@@ -314,12 +316,13 @@ The frontend application (`client/`) enforces consistent navigation and state ha
 | Screen / Route | Target Role | Primary UI Purpose & Navigation | Loading, Empty, Validation & Error State Behavior |
 | :--- | :---: | :--- | :--- |
 | **Login View**<br>`/login` | Public / Unauthenticated | Email and password login form. Redirects authenticated `OWNER` to `/owner/surveys` and `RESPONDENT` to `/surveys`. | - **Validation:** Client checks non-empty email/password before dispatch.<br>- **Loading:** Disables submit button while awaiting `POST /api/auth/login`.<br>- **Error:** Renders a banner (`role="alert"`) on `400`/`401` responses. |
-| **Owner Dashboard**<br>`/owner/surveys` | `OWNER` | Lists surveys created by the logged-in owner with status badges (`DRAFT`, `PUBLISHED`, `CLOSED`), `questionCount`, optional `closesAt` / `isExpired` deadline badge, response counts, and actions to Create, Publish, Close, or View Summary. | - **Loading:** Displays loading indicator while fetching `GET /api/surveys`.<br>- **Empty:** Displays an empty-state callout with a link to create the first survey when 0 surveys exist.<br>- **Error:** Displays actionable error banner on `403`/`409` state transition or `SURVEY_DEADLINE_PASSED` failures. |
-| **Survey Builder**<br>`/owner/surveys/new` | `OWNER` | Dynamic form to author survey `title`, `description`, `mode`, optional `closesAt` deadline (`datetime-local` $\rightarrow$ ISO-8601 UTC), and `1..50` questions (`SINGLE_CHOICE` with 2–10 options or `RATING` 1–5, plus `required` flag). | - **Validation:** Validates title length, question text, option counts (`2..10`), and future `closesAt`; maps server `details[].field` dot-paths (`questions.0.options`, `closesAt`) to inline alerts. |
-| **Owner Summary View**<br>`/owner/surveys/:id/summary` | `OWNER` (Survey Owner) | Displays `totalResponses`, option counts and percentages for `SINGLE_CHOICE`, and `averageRating` (2 decimals) plus 1–5 distribution for `RATING`. | - **Empty (0 Responses):** Renders `totalResponses: 0`, `0%` option bars, and `"No ratings yet (0.00)"` without division-by-zero errors (`AC-31`).<br>- **Error:** Displays `403 Forbidden` message if accessed by non-owner. |
-| **Respondent Survey List**<br>`/surveys` | `RESPONDENT` | Lists `PUBLISHED` / `CLOSED` surveys with `questionCount`, optional `closesAt` / `isExpired` deadline badge, and completion badges (`Completed` vs `Not Completed`). Completed `IDENTIFIED` surveys provide a link to `/responses/:responseId`. | - **Loading:** Shows loading state while querying `GET /api/surveys`.<br>- **Empty:** Displays `"No published surveys available at this time"` when list is empty. |
-| **Survey Response Form**<br>`/surveys/:id` | `RESPONDENT` | Renders radio options for `SINGLE_CHOICE` and 1–5 rating selectors for `RATING`, marking optional items (`required: false`). Locks/hides form via `getTakeSurveyLockState` when `answered === true`, `status === 'CLOSED'`, or `isExpired === true`. | - **Validation:** Highlights unanswered required questions (`400 VALIDATION_ERROR`).<br>- **Error:** Displays conflict alert on duplicate submission (`409 ALREADY_SUBMITTED`), closed survey (`409 SURVEY_NOT_OPEN`), or expired deadline (`409 SURVEY_EXPIRED`). |
-| **Own Response View**<br>`/responses/:id` | `RESPONDENT` (Submission Owner) | Read-only view displaying the respondent's submitted answers and timestamp in `IDENTIFIED` mode. | - **Error:** Renders `403 Forbidden` alert without leaking data if another respondent or owner attempts access (`BR-06`, `AC-28`, `AC-29`). |
+| **Owner Dashboard**<br>`/owner/surveys` | `OWNER` | Lists surveys created by the logged-in owner with status badges (`DRAFT`, `PUBLISHED`, `CLOSED`), `targetDepartment`, `questionCount`, optional `closesAt` / `isExpired` deadline badge, response counts, and actions to Create, Edit (`DRAFT` only), Publish, Close, or View Summary. | - **Loading:** Displays loading indicator while fetching `GET /api/surveys`.<br>- **Empty:** Displays an empty-state callout with a link to create the first survey when 0 surveys exist.<br>- **Error:** Displays actionable error banner on `403`/`409` state transition or `SURVEY_DEADLINE_PASSED` failures. |
+| **Survey Builder**<br>`/owner/surveys/new` | `OWNER` | Dynamic form to author survey `title`, `description`, `mode`, `targetDepartment` (`All Departments` / `CPE` / `ECE` / `ISE` / `CRE`), optional `closesAt` deadline (`datetime-local` $\rightarrow$ ISO-8601 UTC), and `1..50` questions (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `RATING`, `SHORT_TEXT`, plus `required` flag). | - **Validation:** Validates title length, question text, option counts (`2..10` for choice types), and future `closesAt`; maps server `details[].field` dot-paths (`questions.0.options`, `closesAt`) to inline alerts. |
+| **Edit Draft Survey**<br>`/owner/surveys/:id/edit` | `OWNER` (Survey Owner) | Pre-populated form for editing a `DRAFT` survey (`PUT /api/surveys/:id`), supporting question reordering (`↑/↓`), `targetDepartment`, `closesAt`, and all 4 question types. Locks form via `getEditSurveyLockState` if `status !== 'DRAFT'`. | - **Non-Draft Lock:** Renders lock notice `"Only draft surveys can be edited."` and disables `<fieldset>` for `PUBLISHED`/`CLOSED` surveys.<br>- **Error:** Surfaces `409 SURVEY_NOT_DRAFT`, `403 FORBIDDEN`, or `400 VALIDATION_ERROR`. |
+| **Owner Summary View**<br>`/owner/surveys/:id/summary` | `OWNER` (Survey Owner) | Displays `totalResponses`, option counts/percentages for `SINGLE_CHOICE` & `MULTIPLE_CHOICE` (`"Select all that apply"`, sum may exceed 100%), `averageRating` (2 decimals) + distribution for `RATING`, PII-free `shortTextAnswers` list for `SHORT_TEXT`, and **Export Summary CSV** / **Export Raw CSV** download buttons (`F-08`). | - **Empty (0 Responses):** Renders `totalResponses: 0`, `0%` option bars, and `"No ratings yet (0.00)"` without division-by-zero errors (`AC-31`).<br>- **Error:** Displays `403 Forbidden` message if accessed by non-owner, or inline `"Export failed — please try again."` on CSV export errors. |
+| **Respondent Survey List**<br>`/surveys` | `RESPONDENT` | Cozy UI workspace (`CozyDeskScene` with filtered mini-monitor, `NoticeBoard` with status/deadline modal, `DeskCalendar` deadline pins) + 24-hour in-app reminder banner for unanswered `PUBLISHED` surveys expiring within 24h. Displays department-eligible `PUBLISHED`/`CLOSED` surveys with completion badges and `/responses/:responseId` links. | - **Loading:** Shows loading state while querying `GET /api/surveys`.<br>- **Empty:** Displays empty board state when no eligible surveys are available. |
+| **Survey Response Form**<br>`/surveys/:id` | `RESPONDENT` | Renders radio options (`SINGLE_CHOICE`), checkboxes (`MULTIPLE_CHOICE`), 1–5 rating selectors (`RATING`), and 1,000-char `<textarea>` (`SHORT_TEXT`). Locks/hides form via `getTakeSurveyLockState` when `answered === true`, `status === 'CLOSED'`, or `isExpired === true`. | - **Validation:** Highlights unanswered required questions (`400 VALIDATION_ERROR`).<br>- **Error:** Displays conflict/permission alert on duplicate (`409 ALREADY_SUBMITTED`), closed (`409 SURVEY_NOT_OPEN`), expired (`409 SURVEY_EXPIRED`), or department mismatch (`403 DEPARTMENT_INELIGIBLE`). |
+| **Own Response View**<br>`/responses/:id` | `RESPONDENT` (Submission Owner) | Read-only view displaying the respondent's submitted answers (all 4 question types including mapped `MULTIPLE_CHOICE` option labels and `SHORT_TEXT` text) and timestamp in `IDENTIFIED` mode. | - **Error:** Renders `403 Forbidden` alert without leaking data if another respondent or owner attempts access (`BR-06`, `AC-28`, `AC-29`). |
 
 ### 2.2 Role-Based Access Control (RBAC) Matrix
 
@@ -330,17 +333,21 @@ The frontend application (`client/`) enforces consistent navigation and state ha
 | `/api/auth/login` | POST | Allowed | Allowed | Allowed | Allowed |
 | `/api/auth/me` | GET | `401 Unauthorized` | Allowed | Allowed | Allowed |
 | `/api/auth/logout` | POST | `401 Unauthorized` | Allowed | Allowed | Allowed |
-| `/api/surveys` | GET | `401 Unauthorized` | Allowed (`PUBLISHED` only) | Allowed (Own only) | Allowed (Own only) |
+| `/api/surveys` | GET | `401 Unauthorized` | Allowed (Dept-eligible `PUBLISHED`/`CLOSED`) | Allowed (Own only) | Allowed (Own only) |
 | `/api/surveys` | POST | `401 Unauthorized` | `403 Forbidden` | Allowed (`DRAFT`) | Allowed (`DRAFT`) |
-| `/api/surveys/:id` | GET | `401 Unauthorized` | Allowed (`PUBLISHED`/`CLOSED`) | Allowed (Own only) | `403 Forbidden` |
+| `/api/surveys/:id` | GET | `401 Unauthorized` | Allowed (`PUBLISHED`/`CLOSED`; `403 DEPARTMENT_INELIGIBLE` if dept mismatch) | Allowed (Own only) | `403 Forbidden` |
+| `/api/surveys/:id` | PUT | `401 Unauthorized` | `403 Forbidden` | Allowed (Own `DRAFT` only; `409 SURVEY_NOT_DRAFT` otherwise) | `403 Forbidden` |
 | `/api/surveys/:id/publish` | POST | `401 Unauthorized` | `403 Forbidden` | Allowed (Own only) | `403 Forbidden` |
 | `/api/surveys/:id/close` | POST | `401 Unauthorized` | `403 Forbidden` | Allowed (Own only) | `403 Forbidden` |
-| `/api/surveys/:id/responses` | POST | `401 Unauthorized` | Allowed (Atomic Tx) | `403 Forbidden` | `403 Forbidden` |
+| `/api/surveys/:id/responses` | POST | `401 Unauthorized` | Allowed (Atomic Tx; `403 DEPARTMENT_INELIGIBLE` if dept mismatch) | `403 Forbidden` | `403 Forbidden` |
 | `/api/responses/:id` | GET | `401 Unauthorized` | Allowed (Own only) | `403 Forbidden` | `403 Forbidden` |
 | `/api/surveys/:id/summary` | GET | `401 Unauthorized` | `403 Forbidden` | Allowed (Own only) | `403 Forbidden` |
+| `/api/surveys/:id/export` | GET | `401 Unauthorized` | `403 Forbidden` | Allowed (Own only; `?type=summary\|raw`) | `403 Forbidden` |
 
-### 2.3 Standard Survey DTO & Error Response Shape
-All Survey API responses (`POST /api/surveys`, `GET /api/surveys`, `GET /api/surveys/:id`, `POST /api/surveys/:id/publish`, `POST /api/surveys/:id/close`) include `closesAt: string | null` (ISO-8601 UTC timestamp) and computed `isExpired: boolean` (`closesAt !== null && Date.now() >= new Date(closesAt).getTime()`) to ensure consistent deadline state across client and server (`v1.1` / `CR-01`).
+### 2.3 Standard Survey DTO, CSV Export Sanitization & Error Response Shape
+All Survey API responses (`POST /api/surveys`, `PUT /api/surveys/:id`, `GET /api/surveys`, `GET /api/surveys/:id`, `POST /api/surveys/:id/publish`, `POST /api/surveys/:id/close`) include `targetDepartment: string | null`, `closesAt: string | null` (ISO-8601 UTC timestamp), and computed `isExpired: boolean` (`closesAt !== null && Date.now() >= new Date(closesAt).getTime()`) to ensure consistent eligibility and deadline state across client and server (`v1.2`).
+
+CSV Export responses (`GET /api/surveys/:id/export?type=summary|raw`) return `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename="pollipop-survey-<surveyId>-<type>-<YYYYMMDD>.csv"`. All cells pass through `sanitizeCsvCell` (prefixing leading `=`, `+`, `-`, `@` with `'` to prevent spreadsheet formula injection, followed by RFC-4180 double-quote wrapping/escaping). In `ANONYMOUS` mode, raw CSV omits `RespondentId`/`RespondentEmail`/`RespondentName`, substitutes `"Anonymous #N"`, and applies a Fisher-Yates shuffle to prevent re-identification by submission order.
 
 All API errors return a standard JSON structure adhering to `NFR-04` and never leak internal stack traces:
 ```json
