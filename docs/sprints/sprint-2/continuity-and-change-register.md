@@ -30,7 +30,7 @@ All Sprint 1 vertical-slice capabilities (`S-01`, `F-01`–`F-04`) established a
 | **DEF-P-02** (`#51`) | Lab 6 UAT | `FR-07`, `FR-08`, `FR-09`, `BR-01`, `BR-02` (`F-03`) | Added `getTakeSurveyLockState` UI guard + `GET /api/surveys/:id` participation annotation so already-answered and `CLOSED` surveys lock submission cleanly while keeping "View My Submission" accessible. | ✅ Closed | `lab-6-staging` $\rightarrow$ `main` | Pass (`REG-51-UI` in `client/src/App.test.ts` + `lab6-uat-regressions.test.ts`) |
 | **DEF-P-03** (`#52`) | Lab 6 UAT | `F-01`–`F-04` Regression | Added dedicated Lab 6 UAT automated regression suite (`lab6-uat-regressions.test.ts`) running in CI. | ✅ Closed | `lab-6-staging` $\rightarrow$ `main` | Pass (100% green in CI) |
 | **CR-01** (`#59`–`#62`) | Lab 7 Change Request | `FR-04`, `FR-06`, `FR-07`, `FR-08`, `FR-12`, `BR-02`, `BR-03` (`F-02`, `F-03`) | Implemented optional ISO-8601 UTC `closesAt` deadline with exact boundary `now >= closesAt` (`409 SURVEY_DEADLINE_PASSED` on publish, `409 SURVEY_EXPIRED` on submit, `isExpired` DTO field). | ✅ Closed | PR `#64`–`#67` $\rightarrow$ `main` (Cloud Run `sda0ec11f-00009-j6d`) | Pass (`TEST-41`–`TEST-44` in `lab7-closes-at.test.ts` + `TEST-44-UI`) |
-| **CHG-05a** (`#68`, PR `#74`) | Deliverable 2 Contract Review | `FR-11` (`F-05`) | Scoped `F-05` strictly to `PUT /api/surveys/:id` (modify only, no `DELETE` endpoint) to prevent accidental data loss and match `FR-11`. | ✅ Approved & Implemented | PR `#74` (contract) + PR `#77` (`F-05`) | Pass (`f05-edit-draft.test.ts` 9/9 + `TEST-46-UI`) |
+| **CHG-05a** (`#68`, PR `#74`) | Deliverable 2 Contract Review | `FR-11` (`F-05`) | Scoped `F-05` strictly to `PUT /api/surveys/:id` (modify only, no `DELETE` endpoint) to prevent accidental data loss and match `FR-11`. | ✅ Approved & Implemented | PR `#74` (contract) + PR `#77` (`F-05`) | Pass (`f05-edit-draft.test.ts` 10/10 + `TEST-46-UI`) |
 | **CHG-05b** (`#68`, PR `#74`) | Deliverable 2 Contract Review | `FR-15` (`F-07`) | Selected **Option B** (`Answer.selectedOptionIds String[] @default([])` PostgreSQL `TEXT[]`) to preserve `@@unique([responseId, questionId])` without mutating Sprint 1 rows. | ✅ Approved & Implemented | PR `#74` (contract) + PR `#79` (`F-07`) | Pass (`f07-validation-summary.test.ts` + `f07-dept-eligibility.test.ts` on PG 16) |
 | **CHG-05c** (`#68`, PR `#74`) | Deliverable 2 Contract Review | `FR-16` (`F-08`) | Added RFC-4180 CSV quoting/escaping and spreadsheet formula-injection sanitization (`=`, `+`, `-`, `@` $\rightarrow$ `'` prefix) plus Fisher-Yates row shuffle for `ANONYMOUS` raw export. | ✅ Approved & Implemented | PR `#74` (contract) + PR `#78` (`F-08`) | Pass (`f08-csv-export.test.ts` 9/9 + `csvBuilder.test.ts` 4/4) |
 
@@ -46,7 +46,7 @@ All Sprint 2 & Sprint 3 slice work followed **Contracts-First $\rightarrow$ TDD 
 | `#71` | `F-06` Cozy UI, Real-Data Wiring & 24h Reminder | `feat/F-06-cozy-ui-anonymous` | `@phatthidawadi` | `@lmaybelgracel` | `#76` (Merged) | `9c63a1b` (RED) $\rightarrow$ `fde452b` (GREEN) $\rightarrow$ `dae5317` (Review Fix) |
 | `#70` | `F-05` Draft Survey Editing (`PUT`) | `feat/F-05-edit-draft-survey` | `@lmaybelgracel` | `@phatthidawadi` | `#77` (Merged) | `7af05c3` (RED) $\rightarrow$ `f251e0c` (GREEN) $\rightarrow$ `f72975e` (Review Fix) |
 | `#73` | `F-08` CSV Export (Summary & Raw) | `feat/F-08-csv-export` | `@phatthidawadi` | `@lmaybelgracel` | `#78` (Merged) | `d9a5ae4` (RED) $\rightarrow$ `1323937` (GREEN) $\rightarrow$ `f33e0d4` (Review Fix) |
-| `#72` | `F-07` Dept Eligibility + `MULTIPLE_CHOICE` + `SHORT_TEXT` | `feat/F-07-dept-eligibility-extended-types` | `@lmaybelgracel` | `@phatthidawadi` | `#79` (Approved) | `ee4166a` (RED) $\rightarrow$ `44e70e3` (GREEN) $\rightarrow$ `e9c60e3` (Review Fix) |
+| `#72` | `F-07` Dept Eligibility + `MULTIPLE_CHOICE` + `SHORT_TEXT` | `feat/F-07-dept-eligibility-extended-types` | `@lmaybelgracel` | `@phatthidawadi` | `#79` (Merged) | `ee4166a` (RED) $\rightarrow$ `44e70e3` (GREEN) $\rightarrow$ `e9c60e3` $\rightarrow$ `a2c5f5b` (Review Fix & CI) |
 
 ---
 
@@ -68,7 +68,7 @@ All Sprint 2 & Sprint 3 slice work followed **Contracts-First $\rightarrow$ TDD 
 
 | Item | Status | Remaining Action | Owner | Target Date |
 | :--- | :---: | :--- | :--- | :---: |
-| Release `sprint-2-staging` $\rightarrow$ `main` | 🔄 Ready | Merge PR `#79` (`F-07`) + Docs PR (`#69`), open Release PR to `main`, verify CI & Cloud Run `sda0ec11f` live URL | Both | 29 Nov 2026 |
+| Release `sprint-2-staging` $\rightarrow$ `main` | 🔄 Ready | PR `#79` (`F-07`) Merged; merge Docs PR (`#80`), open Release PR to `main`, verify CI & Cloud Run `sda0ec11f` live URL | Both | 29 Nov 2026 |
 | `F-09a` WCAG AA Contrast & Keyboard Polish | 📋 Planned | Run automated WCAG AA contrast ($\ge 4.5:1$) audit & keyboard-only navigation verification on Cozy UI (`AC-63`, `AC-64`) | `@phatthidawadi` | 7 Dec 2026 |
 | `F-09b` Race Condition, Session Timeout & Network Retry | 📋 Planned | Implement client double-submit disable guard, global `401` redirect toast, and fetch network-retry banner (`AC-65`, `AC-66`) | `@lmaybelgracel` | 10 Dec 2026 |
 | `F-09c` Full End-to-End Regression Suite | 📋 Planned | Execute full E2E happy-path & rejection suite across `F-01`–`F-08` on `main` / Cloud Run (`AC-67`) | Both | 13 Dec 2026 |
