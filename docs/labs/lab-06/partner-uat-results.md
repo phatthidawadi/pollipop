@@ -80,6 +80,7 @@
 All defects below are **defects against specified Sprint 1 behavior/contracts** (not Sprint 2/3 feature requests) observed directly on frozen release `lab5-final` (`298cfa78e0e5aebf730f63c71131702608871695`, Cloud Run revision `s90606c10-00008-c2z`).
 
 ### `DEF-01` — Unsigned Session Cookie Bypasses HMAC Signature Verification
+- **Partner GitHub Issue:** [`il0lk3/pocKet48#89`](https://github.com/il0lk3/pocKet48/issues/89)
 - **Product Owner / Team:** `Pocket48` (`@il0lk3`, `@Achikan`)
 - **Reporter:** Team `No Mercy` (`@lmaybelgracel`, `@phatthidawadi`)
 - **Tested Version:** `lab5-final` (`298cfa78e0e5aebf730f63c71131702608871695`) / `s90606c10-00008-c2z`
@@ -97,6 +98,7 @@ All defects below are **defects against specified Sprint 1 behavior/contracts** 
 ---
 
 ### `DEF-02` — `/transactions/new` Form Does Not Reset State or Validation Errors Across Submit / Cancel
+- **Partner GitHub Issue:** [`il0lk3/pocKet48#90`](https://github.com/il0lk3/pocKet48/issues/90)
 - **Product Owner / Team:** `Pocket48` (`@il0lk3`, `@Achikan`)
 - **Reporter:** Team `No Mercy` (`@lmaybelgracel`, `@phatthidawadi`)
 - **Tested Version:** `lab5-final` (`298cfa78e0e5aebf730f63c71131702608871695`) / `s90606c10-00008-c2z`
@@ -117,6 +119,7 @@ All defects below are **defects against specified Sprint 1 behavior/contracts** 
 ---
 
 ### `DEF-03` — Negative Net Balance Displays Misplaced Currency Symbol (`฿-100.00`)
+- **Partner GitHub Issue:** [`il0lk3/pocKet48#91`](https://github.com/il0lk3/pocKet48/issues/91)
 - **Product Owner / Team:** `Pocket48` (`@il0lk3`, `@Achikan`)
 - **Reporter:** Team `No Mercy` (`@lmaybelgracel`, `@phatthidawadi`)
 - **Tested Version:** `lab5-final` (`298cfa78e0e5aebf730f63c71131702608871695`) / `s90606c10-00008-c2z`
@@ -134,6 +137,7 @@ All defects below are **defects against specified Sprint 1 behavior/contracts** 
 ---
 
 ### `DEF-04` — Duplicate Category Type Controls Rendered Simultaneously on `/admin/categories`
+- **Partner GitHub Issue:** [`il0lk3/pocKet48#92`](https://github.com/il0lk3/pocKet48/issues/92)
 - **Product Owner / Team:** `Pocket48` (`@il0lk3`, `@Achikan`)
 - **Reporter:** Team `No Mercy` (`@lmaybelgracel`, `@phatthidawadi`)
 - **Tested Version:** `lab5-final` (`298cfa78e0e5aebf730f63c71131702608871695`) / `s90606c10-00008-c2z`
@@ -151,6 +155,7 @@ All defects below are **defects against specified Sprint 1 behavior/contracts** 
 ---
 
 ### `DEF-05` — Malformed JSON, Unknown `/api/*` Endpoints, and Unsupported HTTP Methods Return Express HTML Instead of JSON Error Contract
+- **Partner GitHub Issue:** [`il0lk3/pocKet48#93`](https://github.com/il0lk3/pocKet48/issues/93)
 - **Product Owner / Team:** `Pocket48` (`@il0lk3`, `@Achikan`)
 - **Reporter:** Team `No Mercy` (`@lmaybelgracel`, `@phatthidawadi`)
 - **Tested Version:** `lab5-final` (`298cfa78e0e5aebf730f63c71131702608871695`) / `s90606c10-00008-c2z`
@@ -168,6 +173,7 @@ All defects below are **defects against specified Sprint 1 behavior/contracts** 
 ---
 
 ### `DEF-06` — Logout `clearCookie` Attribute Mismatch & Missing Security / No-Cache Headers
+- **Partner GitHub Issue:** [`il0lk3/pocKet48#94`](https://github.com/il0lk3/pocKet48/issues/94)
 - **Product Owner / Team:** `Pocket48` (`@il0lk3`, `@Achikan`)
 - **Reporter:** Team `No Mercy` (`@lmaybelgracel`, `@phatthidawadi`)
 - **Tested Version:** `lab5-final` (`298cfa78e0e5aebf730f63c71131702608871695`) / `s90606c10-00008-c2z`
@@ -189,6 +195,7 @@ All defects below are **defects against specified Sprint 1 behavior/contracts** 
 - **Initial UAT Decision:** **`Not Accepted`** *(pending resolution and independent retest of Major defects `DEF-01` and `DEF-02`)*
 - **Assessed Release:** `Pocket48` Sprint 1 (`F-01`–`F-05`) — Tag `lab5-final`, Commit `298cfa78e0e5aebf730f63c71131702608871695`, Cloud Run Revision `s90606c10-00008-c2z`, URL `https://s90606c10-4d7hbszvwq-as.a.run.app`
 - **Decision Date:** `2026-11-29`
+- **Partner Handoff & Notification Record:** All 6 defect issues (`il0lk3/pocKet48#89`–`#94`) were opened on `2026-11-29 15:42 GMT+7`, and the full UAT summary, tester attribution, issue links, and evidence screenshots were delivered to Team `Pocket48` via the agreed team chat channel on `2026-11-29 15:51 GMT+7`.
 - **Independent UAT Testers (Team `No Mercy`):**
   - ปทิตญา แก้ววิเชียร (`67070505220`, `@lmaybelgracel`)
   - ภัทร์ธิดาวดี อุ่นคำ (`67070505225`, `@phatthidawadi`)
