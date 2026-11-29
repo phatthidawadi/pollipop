@@ -177,10 +177,17 @@ describe('Feature F-08: Survey Results CSV Export (TEST-59..TEST-64 / AC-57..AC-
     const injQId = injSurvey.body.questions[0].id;
 
     await request(app).post(`/api/surveys/${injSurveyId}/publish`).set('Cookie', owner1Cookie);
-    await request(app)
-      .post(`/api/surveys/${injSurveyId}/responses`)
-      .set('Cookie', student1Cookie)
-      .send({ answers: [{ questionId: injQId, textValue: '=SUM(A1:A10)' }] });
+
+    const student1User = await prisma.user.findUnique({ where: { email: 'student1@pollipop.local' } });
+    await prisma.response.create({
+      data: {
+        surveyId: injSurveyId,
+        respondentId: student1User?.id ?? null,
+        answers: {
+          create: [{ questionId: injQId, textValue: '=SUM(A1:A10)' }],
+        },
+      },
+    });
 
     const res = await request(app)
       .get(`/api/surveys/${injSurveyId}/export?type=raw`)
