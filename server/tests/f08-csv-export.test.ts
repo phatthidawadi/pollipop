@@ -144,6 +144,7 @@ describe('Feature F-08: Survey Results CSV Export (TEST-59..TEST-64 / AC-57..AC-
     expect(csv).toContain('RespondentEmail');
     expect(csv).toContain('RespondentName');
     expect(csv).toContain('student1@pollipop.local');
+    expect(csv).toContain('Student 1 (Respondent A)');
   });
 
   // TEST-61 / AC-59: Raw CSV ANONYMOUS — no PII, uses Anonymous #N label
@@ -155,11 +156,14 @@ describe('Feature F-08: Survey Results CSV Export (TEST-59..TEST-64 / AC-57..AC-
     expect(res.status).toBe(200);
     const csv = res.text;
 
-    // No PII columns
+    // No PII columns or values
+    expect(csv).not.toContain('RespondentId');
     expect(csv).not.toContain('RespondentEmail');
     expect(csv).not.toContain('RespondentName');
-    // Has Anonymous labels
-    expect(csv).toContain('Anonymous #');
+    expect(csv).not.toContain('student1@pollipop.local');
+    // Has Anonymous #1 and Anonymous #2 labels
+    expect(csv).toContain('Anonymous #1');
+    expect(csv).toContain('Anonymous #2');
   });
 
   // TEST-62 / AC-60: CSV injection guard — =SUM(...) prefixed with '

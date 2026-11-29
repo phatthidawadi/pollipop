@@ -2488,7 +2488,7 @@ const SurveySummaryPage: React.FC = () => {
       </div>
 
       {exportError && (
-        <div className="alert-error" data-testid="export-csv-error" style={{ marginBottom: '1rem' }}>
+        <div className="alert alert-error" data-testid="export-csv-error" style={{ marginBottom: '1rem' }}>
           {exportError}
         </div>
       )}
