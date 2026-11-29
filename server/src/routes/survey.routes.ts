@@ -23,9 +23,10 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
     });
   }
 
-  const { title, description, mode, closesAt, questions } = parsed.data;
+  const { title, description, mode, targetDepartment, closesAt, questions } = parsed.data;
   const ownerId = req.user!.id;
   const parsedClosesAt = closesAt ? new Date(closesAt) : null;
+  const normalizedDept = normalizeTargetDepartment(targetDepartment);
 
   try {
     const survey = await prisma.$transaction(async (tx) => {
@@ -35,6 +36,7 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
           description: description || null,
           mode: mode || 'IDENTIFIED',
           status: 'DRAFT',
+          targetDepartment: normalizedDept,
           closesAt: parsedClosesAt,
           ownerId,
         },
@@ -114,6 +116,7 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
         description: s.description,
         status: s.status,
         mode: s.mode,
+        targetDepartment: s.targetDepartment,
         closesAt: s.closesAt,
         isExpired: isSurveyExpired(s.closesAt),
         createdAt: s.createdAt,
@@ -123,9 +126,12 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
 
       return res.status(200).json(result);
     } else {
-      // RESPONDENT: PUBLISHED and CLOSED surveys with participation annotation (AC-18 / DEC-06)
+      // RESPONDENT: PUBLISHED and CLOSED surveys matching department eligibility (AC-18, AC-51 / F-07)
       const surveys = await prisma.survey.findMany({
-        where: { status: { in: ['PUBLISHED', 'CLOSED'] } },
+        where: {
+          status: { in: ['PUBLISHED', 'CLOSED'] },
+          OR: [{ targetDepartment: null }, { targetDepartment: currentUser.department }],
+        },
         include: {
           _count: {
             select: { questions: true },
@@ -151,6 +157,7 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
           description: s.description,
           status: s.status,
           mode: s.mode,
+          targetDepartment: s.targetDepartment,
           closesAt: s.closesAt,
           isExpired: isSurveyExpired(s.closesAt),
           createdAt: s.createdAt,
@@ -221,6 +228,16 @@ surveyRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
           error: {
             code: 'NOT_FOUND',
             message: 'ไม่พบแบบสอบถามที่ระบุ',
+          },
+        });
+      }
+
+      // F-07 (AC-52): Department eligibility guard
+      if (survey.targetDepartment && survey.targetDepartment !== currentUser.department) {
+        return res.status(403).json({
+          error: {
+            code: 'DEPARTMENT_INELIGIBLE',
+            message: 'แบบสอบถามนี้จำกัดสิทธิ์เฉพาะภาควิชาที่กำหนดเท่านั้น',
           },
         });
       }

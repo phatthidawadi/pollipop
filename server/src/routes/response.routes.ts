@@ -39,6 +39,16 @@ export async function submitSurveyResponseHandler(req: Request, res: Response) {
       });
     }
 
+    // F-07 (AC-52): Department eligibility guard
+    if (survey.targetDepartment && survey.targetDepartment !== currentUser.department) {
+      return res.status(403).json({
+        error: {
+          code: 'DEPARTMENT_INELIGIBLE',
+          message: 'แบบสอบถามนี้จำกัดสิทธิ์เฉพาะภาควิชาที่กำหนดเท่านั้น',
+        },
+      });
+    }
+
     // 2. Survey is CLOSED -> 409 Conflict (SURVEY_NOT_OPEN) (AC-22 / TEST-22)
     if (survey.status === 'CLOSED') {
       return res.status(409).json({
@@ -118,13 +128,18 @@ export async function submitSurveyResponseHandler(req: Request, res: Response) {
 
       // Insert answers
       for (const ans of validationResult.normalizedAnswers) {
+        const answerData: Record<string, unknown> = {
+          responseId: responseRecord.id,
+          questionId: ans.questionId,
+          optionId: ans.optionId,
+          ratingValue: ans.ratingValue,
+          textValue: ans.textValue,
+        };
+        if (ans.selectedOptionIds.length > 0) {
+          answerData.selectedOptionIds = ans.selectedOptionIds;
+        }
         await tx.answer.create({
-          data: {
-            responseId: responseRecord.id,
-            questionId: ans.questionId,
-            optionId: ans.optionId,
-            ratingValue: ans.ratingValue,
-          },
+          data: answerData as any,
         });
       }
 
@@ -193,6 +208,14 @@ responseRouter.get('/:id', requireAuth, requireRole('RESPONDENT'), async (req: R
                 text: true,
                 type: true,
                 orderIndex: true,
+                options: {
+                  select: {
+                    id: true,
+                    text: true,
+                    orderIndex: true,
+                  },
+                  orderBy: { orderIndex: 'asc' },
+                },
               },
             },
             option: {
