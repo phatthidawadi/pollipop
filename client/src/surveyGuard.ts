@@ -1,0 +1,45 @@
+export interface TakeSurveyGuardInput {
+  status?: string;
+  mode?: string;
+  answered?: boolean;
+  responseId?: string | null;
+}
+
+export interface TakeSurveyLockState {
+  locked: boolean;
+  reason: 'ALREADY_SUBMITTED' | 'CLOSED' | null;
+  title: string | null;
+  description: string | null;
+  responseId: string | null;
+}
+
+export function getTakeSurveyLockState(survey: TakeSurveyGuardInput | null | undefined): TakeSurveyLockState {
+  if (!survey) {
+    return { locked: false, reason: null, title: null, description: null, responseId: null };
+  }
+
+  if (survey.answered) {
+    return {
+      locked: true,
+      reason: 'ALREADY_SUBMITTED',
+      title: 'คุณได้ส่งคำตอบสำหรับแบบสอบถามนี้ไปแล้ว',
+      description:
+        survey.mode === 'ANONYMOUS'
+          ? 'แบบสอบถามนี้เป็นแบบไม่ระบุตัวตน ระบบจึงบันทึกสิทธิ์การตอบแล้วและไม่สามารถส่งซ้ำได้'
+          : 'คุณสามารถตรวจสอบคำตอบที่ส่งไว้ได้จากปุ่มด้านล่าง หรือกลับไปหน้ารายการแบบสอบถาม',
+      responseId: survey.mode === 'IDENTIFIED' && survey.responseId ? survey.responseId : null,
+    };
+  }
+
+  if (survey.status === 'CLOSED') {
+    return {
+      locked: true,
+      reason: 'CLOSED',
+      title: 'แบบสอบถามนี้ปิดรับคำตอบแล้ว',
+      description: 'เจ้าของแบบสอบถามได้ปิดรับคำตอบแล้ว จึงไม่สามารถส่งคำตอบเพิ่มเติมได้',
+      responseId: null,
+    };
+  }
+
+  return { locked: false, reason: null, title: null, description: null, responseId: null };
+}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { apiRequest } from './api';
+import { getTakeSurveyLockState } from './surveyGuard';
 
 describe('Feature F-01..F-04: Client UI Architecture & Logic Tests (Issue #9)', () => {
   it('API Client: apiRequest is exported and sets credentials to include', () => {
@@ -92,5 +93,46 @@ describe('Feature F-01..F-04: Client UI Architecture & Logic Tests (Issue #9)', 
 
     handlePageShow(true);
     expect(refreshed).toBe(true);
+  });
+
+  it('REG-51-UI (DEF-P-02 / Issue #51): TakeSurveyPage locks submission for already-answered and CLOSED surveys', () => {
+    const answeredIdentified = getTakeSurveyLockState({
+      status: 'PUBLISHED',
+      mode: 'IDENTIFIED',
+      answered: true,
+      responseId: 'resp-123',
+    });
+    expect(answeredIdentified.locked).toBe(true);
+    expect(answeredIdentified.reason).toBe('ALREADY_SUBMITTED');
+    expect(answeredIdentified.responseId).toBe('resp-123');
+
+    const answeredAnonymous = getTakeSurveyLockState({
+      status: 'PUBLISHED',
+      mode: 'ANONYMOUS',
+      answered: true,
+      responseId: null,
+    });
+    expect(answeredAnonymous.locked).toBe(true);
+    expect(answeredAnonymous.reason).toBe('ALREADY_SUBMITTED');
+    expect(answeredAnonymous.responseId).toBeNull();
+
+    const closedSurvey = getTakeSurveyLockState({
+      status: 'CLOSED',
+      mode: 'IDENTIFIED',
+      answered: false,
+      responseId: null,
+    });
+    expect(closedSurvey.locked).toBe(true);
+    expect(closedSurvey.reason).toBe('CLOSED');
+    expect(closedSurvey.responseId).toBeNull();
+
+    const openSurvey = getTakeSurveyLockState({
+      status: 'PUBLISHED',
+      mode: 'IDENTIFIED',
+      answered: false,
+      responseId: null,
+    });
+    expect(openSurvey.locked).toBe(false);
+    expect(openSurvey.reason).toBeNull();
   });
 });
