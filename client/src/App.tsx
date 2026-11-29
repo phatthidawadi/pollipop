@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo } from 'react';
 import {
   Routes,
   Route,
@@ -11,6 +11,27 @@ import {
 import { useAuth } from './AuthContext';
 import { apiRequest, ApiErrorShape } from './api';
 import { getTakeSurveyLockState } from './surveyGuard';
+import { formatRemainingHoursMinutes, get24hReminderSurveys } from './cozySurveyHelpers';
+import { useTheme } from './ThemeContext';
+import { useLanguage } from './i18n';
+import { CozyWindow } from './components/CozyWindow';
+import { CozyDeskScene } from './components/CozyDeskScene';
+import {
+  StudentProfileCardView,
+  StudentProfileEditorPage,
+  loadSavedCardConfig,
+} from './components/StudentProfileCard';
+import { NoticeBoard } from './components/NoticeBoard';
+import {
+  CoffeeMugProp,
+  GamepadProp,
+  HeadsetProp,
+  PuffyLollipopCharm,
+  PuffyWrappedCandyCharm,
+  PuffyMacaronCharm,
+  PuffyStarCharm,
+  PuffyIceCreamCharm,
+} from './components/CandyCharms';
 
 // ---------------------------------------------------------------------------
 // Sweet Candy SVG Icons & Decorative Elements
@@ -286,20 +307,46 @@ export const HeroCandyRight: React.FC = () => (
   </svg>
 );
 
-export const HeroBanner: React.FC = () => (
-  <div className="hero-banner">
-    <HeroCandyLeft />
-    <HeroCandyRight />
-    <div className="hero-banner-tag">A LITTLE SPACE FOR YOUR VOICE</div>
-    <h1 className="hero-banner-title">
-      พื้นที่เล็ก ๆ สำหรับ <span className="accent">ทุกความคิดเห็น</span>
-    </h1>
-    <p className="hero-banner-subtitle">
-      แบ่งปันเรื่องเล็ก ๆ เพื่อชีวิตในมหาวิทยาลัยที่ดีขึ้น
-    </p>
-    <div className="hero-banner-quote">a little thought, a sweeter campus ♡</div>
-  </div>
-);
+export const HeroBanner: React.FC = () => {
+  const { t } = useLanguage();
+  const { roomStyle } = useTheme();
+  const isGamer = roomStyle === 'gamer';
+  return (
+    <div className="hero-banner">
+      <div className="hero-charm-cluster hero-charm-left" aria-hidden="true">
+        {isGamer ? (
+          <>
+            <GamepadProp size={62} className="charm-tilt-left" />
+            <PuffyStarCharm size={24} className="charm-float-sub" />
+          </>
+        ) : (
+          <>
+            <PuffyLollipopCharm size={54} className="charm-tilt-left" />
+            <PuffyWrappedCandyCharm size={46} tone="blue" className="charm-tilt-right" />
+            <PuffyStarCharm size={24} className="charm-float-sub" />
+          </>
+        )}
+      </div>
+      <div className="hero-charm-cluster hero-charm-right" aria-hidden="true">
+        {isGamer ? (
+          <>
+            <HeadsetProp size={48} />
+            <CoffeeMugProp size={42} className="charm-tilt-right" />
+          </>
+        ) : (
+          <>
+            <PuffyMacaronCharm size={44} className="charm-tilt-right" />
+            <PuffyWrappedCandyCharm size={44} tone="pink" className="charm-tilt-left" />
+            <PuffyIceCreamCharm size={46} className="charm-float-sub" />
+          </>
+        )}
+      </div>
+      <div className="hero-handwriting">{t('roomWelcomeScript')}</div>
+      <h1 className="hero-banner-title">{t('roomWelcomeTitle')}</h1>
+      <p className="hero-banner-subtitle">{t('roomWelcomeSub')}</p>
+    </div>
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Category Determination Helper
@@ -362,6 +409,8 @@ export function getSurveyCategory(title: string, description?: string | null): {
 // ---------------------------------------------------------------------------
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const { lang, toggleLang, t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -371,77 +420,127 @@ export const Navbar: React.FC = () => {
   };
 
   const isOwner = user?.role === 'OWNER';
+  const homePath = user ? (isOwner ? '/owner/surveys' : '/surveys') : '/login';
   const isMySurveysActive = location.pathname.startsWith('/owner/surveys');
+  const isProfileActive = location.pathname === '/profile';
   const isAllSurveysActive =
     location.pathname === '/surveys' ||
     (location.pathname.startsWith('/surveys/') && !isMySurveysActive);
 
   return (
     <header className="navbar">
-      <Link
-        to={user ? (isOwner ? '/owner/surveys' : '/surveys') : '/login'}
-        className="brand"
-      >
+      <Link to={homePath} className="brand">
         <span className="brand-title">Pollipop</span>
         <div className="brand-icon">
-          <LollipopIcon size={34} />
+          <LollipopIcon size={36} />
         </div>
       </Link>
 
-      {user && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-          <nav className="nav-links">
+      <div className="navbar-right">
+        {user && (
+          <nav className="nav-links" aria-label="Main navigation">
             <Link
-              to="/surveys"
-              className={`nav-link ${isAllSurveysActive && !isMySurveysActive ? 'active' : ''}`}
+              to={homePath}
+              className={`nav-link ${
+                location.pathname === '/surveys' && !location.search.includes('view=board')
+                  ? 'active'
+                  : isOwner && isMySurveysActive
+                  ? 'active'
+                  : ''
+              }`}
             >
-              แบบสอบถามทั้งหมด
+              {t('navHome')}
             </Link>
             <Link
-              to={isOwner ? '/owner/surveys' : '/surveys'}
-              className={`nav-link ${isMySurveysActive ? 'active' : ''}`}
+              to={isOwner ? '/owner/surveys' : '/surveys?view=board'}
+              className={`nav-link ${
+                !isOwner &&
+                (location.search.includes('view=board') ||
+                  location.pathname.startsWith('/surveys/'))
+                  ? 'active'
+                  : ''
+              }`}
             >
-              แบบสอบถามของฉัน
+              {isOwner ? t('navMySurveys') : t('navSurveys')}
+            </Link>
+            <Link to="/profile" className={`nav-link ${isProfileActive ? 'active' : ''}`} data-testid="nav-profile-link">
+              {t('navProfile')}
             </Link>
           </nav>
+        )}
 
-          <div className="nav-user">
-            <div className="nav-avatar" title={user.name}>
-              {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+        <div className="navbar-controls">
+          <button
+            type="button"
+            className="nav-pill-btn"
+            onClick={toggleLang}
+            aria-label="Toggle language TH/EN"
+            data-testid="lang-toggle-btn"
+          >
+            {lang === 'th' ? 'TH / EN' : 'EN / TH'}
+          </button>
+
+          <button
+            type="button"
+            className="nav-pill-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'light' ? t('darkMode') : t('lightMode')}
+            data-testid="theme-toggle-btn"
+          >
+            {theme === 'light' ? t('darkMode') : t('lightMode')}
+          </button>
+
+          {user ? (
+            <div className="nav-user">
+              <Link to="/profile" className="nav-avatar" title={user.name}>
+                {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+              </Link>
+              <div className="nav-user-info">
+                <span data-testid="nav-user-name" style={{ fontWeight: 600 }}>
+                  {user.name}
+                </span>
+                <span className="badge badge-role" data-testid="nav-user-role">
+                  {user.role}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
+                onClick={handleLogout}
+                data-testid="logout-btn"
+              >
+                {t('navLogout')}
+              </button>
             </div>
-            <div className="nav-user-info">
-              <span data-testid="nav-user-name" style={{ fontWeight: 600 }}>
-                {user.name}
-              </span>
-              <span className="badge badge-role" data-testid="nav-user-role">
-                {user.role}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
-              onClick={handleLogout}
-              data-testid="logout-btn"
-            >
-              ออกจากระบบ
-            </button>
-          </div>
+          ) : (
+            <Link to="/login" className="btn btn-primary" style={{ fontSize: '0.84rem', padding: '0.4rem 0.9rem' }}>
+              {t('navLogin')}
+            </Link>
+          )}
         </div>
-      )}
+      </div>
     </header>
   );
 };
 
 // ---------------------------------------------------------------------------
-// Login Page
+// Login & Register Page (Full-Viewport Spacious Pastel Card)
 // ---------------------------------------------------------------------------
 const LoginPage: React.FC = () => {
   const { user, login } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [regName, setRegName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regDept, setRegDept] = useState('CPE');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirm, setRegConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [registerNotice, setRegisterNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -453,6 +552,7 @@ const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setRegisterNotice(null);
     setSubmitting(true);
     try {
       const loggedIn = await login(email, password);
@@ -462,25 +562,49 @@ const LoginPage: React.FC = () => {
       if (apiErr.details && apiErr.details.length > 0) {
         setError(apiErr.details.map((d) => d.message).join(', '));
       } else {
-        setError(apiErr.message || 'เข้าสู่ระบบไม่สำเร็จ');
+        setError(apiErr.message || t('loginErrorFallback'));
       }
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleRegisterSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setRegisterNotice(null);
+    if (!regName.trim() || !regEmail.trim() || !regPassword.trim()) {
+      setError(t('registerRequiredErr'));
+      return;
+    }
+    if (regPassword.length < 8) {
+      setError(t('registerPassLenErr'));
+      return;
+    }
+    if (regPassword !== regConfirm) {
+      setError(t('registerPassMatchErr'));
+      return;
+    }
+    setRegisterNotice(t('registerPreviewSuccess'));
+  };
+
   return (
-    <div className="container" style={{ maxWidth: 480, marginTop: '2.5rem' }}>
-      <div className="card" style={{ position: 'relative' }}>
+    <div className="login-fullscreen-wrap">
+      <div className="card login-card login-card-expanded" style={{ position: 'relative', marginBottom: 0 }}>
         <CornerCandyDecor />
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem' }}>
-            <span className="brand-title" style={{ fontSize: '2.1rem' }}>Pollipop</span>
-            <LollipopIcon size={38} />
+        <div className="login-card-header">
+          <div className="hero-handwriting login-handwriting">
+            {t('roomWelcomeScript')}
           </div>
-          <h2 style={{ margin: '0.3rem 0 0.25rem 0', fontSize: '1.25rem' }}>เข้าสู่ระบบ</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', margin: 0 }}>
-            เลือกเข้าสู่ระบบในบทบาทอาจารย์ผู้สร้าง หรือนักศึกษาผู้ตอบแบบสอบถาม (Release 2)
+          <div className="login-brand-row">
+            <span className="brand-title login-brand-title">Pollipop</span>
+            <LollipopIcon size={44} />
+          </div>
+          <h2 className="login-heading">
+            {authMode === 'login' ? t('loginTitle') : t('registerTitle')}
+          </h2>
+          <p className="login-sub">
+            {authMode === 'login' ? t('loginSub') : t('registerSub')}
           </p>
         </div>
 
@@ -490,43 +614,153 @@ const LoginPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label htmlFor="email">อีเมลมหาวิทยาลัย (Email)</label>
-            <input
-              id="email"
-              type="email"
-              className="input"
-              placeholder="owner1@pollipop.local หรือ student1@pollipop.local"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              data-testid="email-input"
-            />
+        {registerNotice && (
+          <div className="alert-success" data-testid="register-notice">
+            {registerNotice}
           </div>
+        )}
 
-          <div className="form-group">
-            <label htmlFor="password">รหัสผ่าน (Password)</label>
-            <input
-              id="password"
-              type="password"
-              className="input"
-              placeholder="กรอกรหัสผ่าน"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              data-testid="password-input"
-            />
-          </div>
+        {authMode === 'login' ? (
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="form-group">
+              <label htmlFor="email">{t('emailLabel')}</label>
+              <input
+                id="email"
+                type="email"
+                className="input login-input-lg"
+                placeholder="owner1@pollipop.local / student1@pollipop.local"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                data-testid="email-input"
+              />
+            </div>
 
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ width: '100%', marginTop: '0.75rem', padding: '0.75rem' }}
-            disabled={submitting}
-            data-testid="login-submit"
-          >
-            {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
-          </button>
-        </form>
+            <div className="form-group">
+              <label htmlFor="password">{t('passwordLabel')}</label>
+              <input
+                id="password"
+                type="password"
+                className="input login-input-lg"
+                placeholder={t('passwordPlaceholder')}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                data-testid="password-input"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary login-submit-lg"
+              disabled={submitting}
+              data-testid="login-submit"
+            >
+              {submitting ? t('loggingInBtn') : t('loginBtn')}
+            </button>
+
+            <div className="login-switch-row">
+              <span>{t('noAccountPrompt')}</span>
+              <button
+                type="button"
+                className="login-switch-btn"
+                onClick={() => {
+                  setAuthMode('register');
+                  setError(null);
+                  setRegisterNotice(null);
+                }}
+                data-testid="open-register-btn"
+              >
+                {t('createAccountBtn')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleRegisterSubmit} noValidate>
+            <div className="form-row-2">
+              <div className="form-group">
+                <label htmlFor="reg-name">{t('profileDisplayName')}</label>
+                <input
+                  id="reg-name"
+                  className="input login-input-lg"
+                  placeholder={t('registerNamePlaceholder')}
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                  data-testid="register-name-input"
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="reg-dept">{t('profileFaculty')}</label>
+                <input
+                  id="reg-dept"
+                  className="input login-input-lg"
+                  value={regDept}
+                  onChange={(e) => setRegDept(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="reg-email">{t('emailLabel')}</label>
+              <input
+                id="reg-email"
+                type="email"
+                className="input login-input-lg"
+                placeholder="student@university.ac.th"
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
+                data-testid="register-email-input"
+              />
+            </div>
+
+            <div className="form-row-2">
+              <div className="form-group">
+                <label htmlFor="reg-pass">{t('passwordLabel')}</label>
+                <input
+                  id="reg-pass"
+                  type="password"
+                  className="input login-input-lg"
+                  placeholder={t('registerPassPlaceholder')}
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="reg-confirm">{t('registerConfirmPass')}</label>
+                <input
+                  id="reg-confirm"
+                  type="password"
+                  className="input login-input-lg"
+                  placeholder={t('registerConfirmPlaceholder')}
+                  value={regConfirm}
+                  onChange={(e) => setRegConfirm(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary login-submit-lg"
+              data-testid="register-submit"
+            >
+              {t('createAccountBtn')}
+            </button>
+
+            <div className="login-switch-row">
+              <span>{t('haveAccountPrompt')}</span>
+              <button
+                type="button"
+                className="login-switch-btn"
+                onClick={() => {
+                  setAuthMode('login');
+                  setError(null);
+                  setRegisterNotice(null);
+                }}
+                data-testid="back-to-login-btn"
+              >
+                {t('loginBtn')}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -537,8 +771,11 @@ function formatSurveyDeadline(closesAt?: string | null): string | null {
   const d = new Date(closesAt);
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleString('th-TH', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
@@ -791,19 +1028,6 @@ const OwnerDashboardPage: React.FC = () => {
                       <span>
                         {s.responseCount > 0 ? `ผู้ตอบแล้ว ${s.responseCount} คน` : 'ยังไม่มีผู้ตอบ'}
                       </span>
-                      {s.closesAt && (
-                        <>
-                          <span className="meta-dot">•</span>
-                          <span
-                            className={`badge ${s.isExpired ? 'badge-closed' : 'badge-role'}`}
-                            data-testid={`survey-deadline-${s.id}`}
-                          >
-                            {s.isExpired
-                              ? `หมดเวลาแล้ว (${formatSurveyDeadline(s.closesAt)})`
-                              : `ปิดรับคำตอบ: ${formatSurveyDeadline(s.closesAt)}`}
-                          </span>
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -1034,7 +1258,7 @@ const CreateSurveyPage: React.FC = () => {
           </div>
 
           <div className="form-group">
-            <label htmlFor="survey-closes-at">กำหนดวัน-เวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)</label>
+            <label htmlFor="survey-closes-at">กำหนดวันเวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)</label>
             <input
               id="survey-closes-at"
               type="datetime-local"
@@ -1044,7 +1268,7 @@ const CreateSurveyPage: React.FC = () => {
               data-testid="survey-closes-at-input"
             />
             <small style={{ color: 'var(--text-muted)', fontSize: '0.82rem', display: 'block', marginTop: '0.25rem' }}>
-              หากไม่ระบุ แบบสอบถามจะเปิดรับคำตอบจนกว่าเจ้าของจะกดปิดด้วยตนเอง (ต้องเป็นเวลาในอนาคต)
+              หากเว้นว่าง แบบสอบถามจะเปิดรับคำตอบจนกว่าเจ้าของแบบสอบถามจะกดปิดด้วยตนเอง
             </small>
           </div>
 
@@ -1193,6 +1417,7 @@ interface RespondentSurveyItem {
   description: string | null;
   mode: string;
   status: string;
+  targetDepartment?: string | null;
   closesAt?: string | null;
   isExpired?: boolean;
   questionCount: number;
@@ -1201,11 +1426,19 @@ interface RespondentSurveyItem {
 }
 
 const RespondentSurveyListPage: React.FC = () => {
+  const { user } = useAuth();
+  const { lang, t } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [surveys, setSurveys] = useState<RespondentSurveyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterAnswered, setFilterAnswered] = useState<'ALL' | 'UNANSWERED' | 'ANSWERED'>('ALL');
+  const savedCard = useMemo(() => loadSavedCardConfig(user), [user]);
+
+  const isBoardOpen = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('view') === 'board';
+  }, [location.search]);
 
   useEffect(() => {
     apiRequest<RespondentSurveyItem[]>('/api/surveys')
@@ -1214,208 +1447,117 @@ const RespondentSurveyListPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const counts = useMemo(() => {
-    const total = surveys.length;
-    const unanswered = surveys.filter((s) => !s.answered).length;
-    const answered = surveys.filter((s) => s.answered).length;
-    return { total, unanswered, answered };
-  }, [surveys]);
+  const urgentReminders = useMemo(
+    () => get24hReminderSurveys(surveys, user?.department ?? null),
+    [surveys, user?.department]
+  );
 
-  const filteredSurveys = useMemo(() => {
-    return surveys.filter((s) => {
-      if (filterAnswered === 'UNANSWERED' && s.answered) return false;
-      if (filterAnswered === 'ANSWERED' && !s.answered) return false;
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchTitle = s.title.toLowerCase().includes(query);
-        const matchDesc = s.description ? s.description.toLowerCase().includes(query) : false;
-        if (!matchTitle && !matchDesc) return false;
-      }
-      return true;
-    });
-  }, [surveys, filterAnswered, searchQuery]);
+  // F-06 §2.2 C: Poll every 60s while 24h reminder is visible so auto-dismiss catches expiry/closure
+  useEffect(() => {
+    if (urgentReminders.length === 0) return;
+    const timer = window.setInterval(() => {
+      apiRequest<RespondentSurveyItem[]>('/api/surveys')
+        .then((data) => setSurveys(data))
+        .catch(() => {});
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [urgentReminders.length]);
+
+  const handleOpenBoard = () => {
+    navigate('/surveys?view=board');
+  };
+
+  const handleBackToDesk = () => {
+    navigate('/surveys');
+  };
+
+  if (!isBoardOpen) {
+    return (
+      <div className="container room-container desk-page-container">
+        <CozyDeskScene
+          user={user}
+          surveys={surveys}
+          savedCard={savedCard}
+          onOpenBoard={handleOpenBoard}
+        />
+        <div className="sweet-footer">{t('footerNote')}</div>
+      </div>
+    );
+  }
 
   return (
-    <div className="container">
-      {/* Top Hero Banner */}
+    <div className="container room-container">
+      <div className="desk-return-bar">
+        <button
+          type="button"
+          className="btn btn-outline desk-return-btn"
+          onClick={handleBackToDesk}
+          data-testid="back-to-desk-btn"
+        >
+          ← {t('deskBackToDesk')}
+        </button>
+      </div>
+
       <HeroBanner />
 
-      {/* Section Header */}
-      <div className="section-meta-tag">CAMPUS VOICES</div>
-      <div className="page-header">
-        <div>
-          <h2 className="page-title">
-            <span>แบบสอบถามทั้งหมด</span>
-            <span className="title-count-badge">{counts.total}</span>
-          </h2>
-          <p className="page-desc">
-            ร่วมส่งเสียงสะท้อนเพื่อพัฒนาคุณภาพชีวิต การเรียนรู้ และสิ่งอำนวยความสะดวกในมหาวิทยาลัย
-          </p>
-        </div>
-      </div>
+      <div className="cozy-room-layout">
+        {/* Left Cozy Sidebar: Interactive Day/Night Window + Student Profile Card */}
+        <aside className="room-sidebar" aria-label="Room window and profile">
+          <CozyWindow />
+          <StudentProfileCardView config={savedCard} compact showEditLink />
+        </aside>
 
-      {/* Search and Sort Row */}
-      <div className="controls-row">
-        <div className="search-input-wrapper">
-          <SearchIcon />
-          <input
-            type="text"
-            className="search-input"
-            placeholder="ค้นหาแบบสอบถามที่สนใจ..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <span className="search-shortcut-pill">/</span>
-        </div>
-
-        <div className="sort-dropdown">
-          <span>เรียงตาม</span>
-          <span className="value">ล่าสุด</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </div>
-      </div>
-
-      {/* Tabs Bar */}
-      <div className="tabs-bar">
-        <div className="tabs-group">
-          <button
-            type="button"
-            className={`tab-btn ${filterAnswered === 'ALL' ? 'active' : ''}`}
-            onClick={() => setFilterAnswered('ALL')}
-          >
-            <span>ทั้งหมด</span>
-            <span className="tab-pill">{counts.total}</span>
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${filterAnswered === 'UNANSWERED' ? 'active' : ''}`}
-            onClick={() => setFilterAnswered('UNANSWERED')}
-          >
-            <span>ยังไม่ได้ตอบ</span>
-            <span className="tab-pill">{counts.unanswered}</span>
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${filterAnswered === 'ANSWERED' ? 'active' : ''}`}
-            onClick={() => setFilterAnswered('ANSWERED')}
-          >
-            <span>ตอบแล้ว</span>
-            <span className="tab-pill">{counts.answered}</span>
-          </button>
-        </div>
-        <div className="tabs-total-count">
-          {filteredSurveys.length} แบบสอบถาม
-        </div>
-      </div>
-
-      {error && <div className="alert-error">{error}</div>}
-
-      {loading ? (
-        <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          กำลังโหลดรายการแบบสอบถาม...
-        </div>
-      ) : filteredSurveys.length === 0 ? (
-        <div className="empty-state">
-          <CandyJarIllustration />
-          <div className="empty-state-title">ไม่พบแบบสอบถามในขณะนี้</div>
-          <div className="empty-state-text">
-            {surveys.length === 0
-              ? 'ขณะนี้ยังไม่มีแบบสอบถามที่เปิดรับคำตอบ กรุณากลับมาตรวจสอบใหม่อีกครั้ง'
-              : 'ลองปรับคำค้นหาหรือตัวกรองการตอบแบบสอบถาม'}
-          </div>
-        </div>
-      ) : (
-        filteredSurveys.map((s) => {
-          const category = getSurveyCategory(s.title, s.description);
-          return (
-            <div className="card" key={s.id} data-testid={`respondent-survey-${s.id}`}>
-              <div className="survey-card-layout">
-                {/* Left section: Icon + Info */}
-                <div className="survey-card-left">
-                  <div className={`category-icon-circle ${category.circleColor}`}>
-                    {category.icon}
-                  </div>
-                  <div className="survey-details">
-                    <h3 className="survey-title-text">{s.title}</h3>
-                    {s.description && (
-                      <p className="survey-desc-text">{s.description}</p>
-                    )}
-                    <div className="survey-meta-row">
-                      <span
-                        className={`badge ${s.answered ? 'badge-published' : 'badge-draft'}`}
-                        data-testid={`answered-badge-${s.id}`}
-                      >
-                        {s.answered ? 'ตอบแล้ว' : 'ยังไม่ได้ตอบ'}
-                      </span>
-                      <span className="meta-dot">•</span>
-                      <span>{s.questionCount} คำถาม</span>
-                      <span className="meta-dot">•</span>
-                      <span className="badge badge-role" style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem' }}>
-                        {s.mode === 'ANONYMOUS' ? 'ไม่ระบุชื่อ' : 'ระบุตัวตน'}
-                      </span>
-                      {s.closesAt && (
-                        <>
-                          <span className="meta-dot">•</span>
-                          <span
-                            className={`badge ${s.isExpired ? 'badge-closed' : 'badge-role'}`}
-                            style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem' }}
-                            data-testid={`respondent-deadline-${s.id}`}
-                          >
-                            {s.isExpired
-                              ? 'หมดเวลารับคำตอบแล้ว'
-                              : `ปิดรับคำตอบ: ${formatSurveyDeadline(s.closesAt)}`}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right section: Action Buttons */}
-                <div className="card-actions-group">
-                  {!s.answered ? (
-                    <Link
-                      to={`/surveys/${s.id}`}
-                      className={s.isExpired || s.status === 'CLOSED' ? 'btn btn-outline' : 'btn-primary-create'}
-                      data-testid={`take-survey-link-${s.id}`}
-                    >
-                      {s.isExpired ? 'หมดเวลาแล้ว' : s.status === 'CLOSED' ? 'ปิดรับคำตอบแล้ว' : 'ทำแบบสอบถาม'}
-                    </Link>
-                  ) : (
-                    <>
-                      {s.responseId && (
-                        <Link
-                          to={`/responses/${s.responseId}`}
-                          className="summary-btn"
-                          data-testid={`view-response-link-${s.id}`}
-                        >
-                          ดูคำตอบที่ส่งแล้ว
-                        </Link>
-                      )}
-                      <Link
-                        to={`/surveys/${s.id}`}
-                        className="icon-action-btn"
-                        data-testid={`revisit-survey-link-${s.id}`}
-                        title="ดูหน้ารายละเอียด"
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      </Link>
-                    </>
-                  )}
-                </div>
-              </div>
+        {/* Main Centerpiece: Wooden Corkboard with Pinned Pastel Notices */}
+        <main className="room-main">
+          {urgentReminders.length > 0 && (
+            <div
+              data-testid="in-app-24h-reminder"
+              role="status"
+              style={{
+                marginBottom: '0.85rem',
+                padding: '0.65rem 1rem',
+                borderRadius: '14px',
+                background: 'linear-gradient(135deg, #fff5d6 0%, #ffe6ef 100%)',
+                border: '1px solid #f4a6c7',
+                color: '#5a2d42',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+              }}
+            >
+              <span>
+                {lang === 'th'
+                  ? `⚠️ แบบสอบถาม "${urgentReminders[0].title}" จะปิดรับคำตอบใน ${formatRemainingHoursMinutes(
+                      urgentReminders[0].remainingMs,
+                      'th'
+                    )} — ตอบได้เลย`
+                  : `⚠️ "${urgentReminders[0].title}" closes in ${formatRemainingHoursMinutes(
+                      urgentReminders[0].remainingMs,
+                      'en'
+                    )} — answer now`}
+              </span>
+              <Link
+                to={`/surveys/${urgentReminders[0].id}`}
+                className="btn btn-primary"
+                style={{ fontSize: '0.82rem', padding: '0.32rem 0.85rem' }}
+                data-testid={`reminder-cta-${urgentReminders[0].id}`}
+              >
+                {lang === 'th' ? 'ตอบเลย →' : 'Answer now →'}
+              </Link>
             </div>
-          );
-        })
-      )}
+          )}
+          <NoticeBoard
+            surveys={surveys}
+            loading={loading}
+            error={error}
+            userDepartment={user?.department ?? null}
+          />
+        </main>
+      </div>
 
-      {/* Sweet Footer Note */}
-      <div className="sweet-footer">ความคิดเห็นของเธอมีความหมายเสมอ ♡ 🍬</div>
+      <div className="sweet-footer">{t('footerNote')}</div>
     </div>
   );
 };
@@ -1428,9 +1570,10 @@ const TakeSurveyPage: React.FC = () => {
   const [survey, setSurvey] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Record<string, { optionId?: string; ratingValue?: number }>>(
-    {}
-  );
+  const [answers, setAnswers] = useState<
+    Record<string, { optionId?: string; ratingValue?: number; textValue?: string }>
+  >({});
+  const { t, localizeSampleText } = useLanguage();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<any | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -1454,6 +1597,7 @@ const TakeSurveyPage: React.FC = () => {
         questionId,
         optionId: val.optionId ?? null,
         ratingValue: val.ratingValue ?? null,
+        textValue: val.textValue ?? null,
       }));
 
       const res = await apiRequest<any>(`/api/surveys/${id}/responses`, {
@@ -1565,8 +1709,8 @@ const TakeSurveyPage: React.FC = () => {
             style={{ textAlign: 'center', padding: '1.75rem' }}
           >
             <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.2rem' }}>{lockState.title}</h3>
-            <p style={{ margin: '0 0 1.15rem 0', fontSize: '0.92rem' }}>{lockState.description}</p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <p style={{ margin: '0 0 1rem 0' }}>{lockState.description}</p>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
               {lockState.responseId && (
                 <Link
                   to={`/responses/${lockState.responseId}`}
@@ -1699,6 +1843,22 @@ const TakeSurveyPage: React.FC = () => {
                         <span>★ 5: มากที่สุด / ดีเยี่ยม</span>
                       </div>
                     </div>
+                  )}
+
+                  {q.type === 'SHORT_TEXT' && (
+                    <textarea
+                      className="textarea"
+                      rows={3}
+                      placeholder={t('textAnswerPlaceholder')}
+                      value={currentVal?.textValue || ''}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [q.id]: { textValue: e.target.value },
+                        }))
+                      }
+                      data-testid={`text-q${qIdx}`}
+                    />
                   )}
                 </div>
               );
@@ -2025,6 +2185,12 @@ const ProtectedRoute: React.FC<{
   return <>{children}</>;
 };
 
+const ProfilePageWrapper: React.FC = () => {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  return <StudentProfileEditorPage user={user} />;
+};
+
 // ---------------------------------------------------------------------------
 // Main App Component & Router
 // ---------------------------------------------------------------------------
@@ -2034,6 +2200,14 @@ export const App: React.FC = () => {
       <Navbar />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePageWrapper />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Owner Routes */}
         <Route
