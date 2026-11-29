@@ -428,10 +428,35 @@ export const NoticeBoard: React.FC<{
               <span className="note-cat-tag">
                 {getCategoryLabel(detectCategoryId(selectedSurvey.title, selectedSurvey.description))}
               </span>
-              <span className="ref-status-pill open">{t('statusPublished')}</span>
+              <span
+                className={`ref-status-pill ${
+                  selectedSurvey.answered
+                    ? 'answered'
+                    : selectedSurvey.isExpired || selectedSurvey.status === 'CLOSED'
+                    ? 'closed'
+                    : 'open'
+                }`}
+              >
+                {selectedSurvey.answered
+                  ? t('answeredBadge')
+                  : selectedSurvey.isExpired
+                  ? lang === 'th' ? 'หมดเวลาแล้ว' : 'Expired'
+                  : selectedSurvey.status === 'CLOSED'
+                  ? t('statusClosed')
+                  : t('statusPublished')}
+              </span>
               <span className="badge badge-role">
                 {selectedSurvey.mode === 'ANONYMOUS' ? t('modeAnonymous') : t('modeIdentified')}
               </span>
+              {selectedSurvey.closesAt && (
+                <span className={`badge ${selectedSurvey.isExpired ? 'badge-closed' : 'badge-role'}`}>
+                  {selectedSurvey.isExpired
+                    ? lang === 'th' ? 'หมดเวลาแล้ว' : 'Expired'
+                    : lang === 'th'
+                    ? `ปิดรับ: ${new Date(selectedSurvey.closesAt).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })}`
+                    : `Closes: ${new Date(selectedSurvey.closesAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`}
+                </span>
+              )}
             </div>
 
             <h3 id="modal-survey-title" className="modal-title">
@@ -450,7 +475,12 @@ export const NoticeBoard: React.FC<{
             </div>
 
             <div className="modal-actions">
-              {!selectedSurvey.answered ? (
+              {!selectedSurvey.answered &&
+              (selectedSurvey.isExpired || selectedSurvey.status === 'CLOSED') ? (
+                <span className="btn btn-primary" style={{ opacity: 0.5, cursor: 'not-allowed' }}>
+                  {lang === 'th' ? '🔒 ปิดรับคำตอบแล้ว' : '🔒 Closed'}
+                </span>
+              ) : !selectedSurvey.answered ? (
                 <Link
                   to={`/surveys/${selectedSurvey.id}`}
                   className="btn btn-primary"

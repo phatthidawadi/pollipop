@@ -4,6 +4,7 @@ import { UserProfile } from '../AuthContext';
 import { useLanguage } from '../i18n';
 import { useTheme } from '../ThemeContext';
 import {
+  filterNoticeBoardSurveys,
   formatRemainingHoursMinutes,
   get24hReminderSurveys,
   getCalendarSurveyPins,
@@ -99,6 +100,11 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
   const { theme, toggleTheme, curtainClosed, toggleCurtain, setRoomStyle } = useTheme();
   const { lang, t, localizeSampleText } = useLanguage();
 
+  const boardSurveys = useMemo(
+    () => filterNoticeBoardSurveys(surveys, user?.department ?? null),
+    [surveys, user?.department]
+  );
+
   const urgentReminders = useMemo(
     () => get24hReminderSurveys(surveys, user?.department ?? null),
     [surveys, user?.department]
@@ -189,7 +195,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
 
   const previewTasks = calendarConfig.tasks.slice(0, 3);
 
-  const previewSurveys = surveys.slice(0, 3);
+  const previewSurveys = boardSurveys.slice(0, 3);
 
   return (
     <section
@@ -885,7 +891,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
                 <div className="mmon-screen">
                   <div className="mmon-head">
                     <span>{t('deskScreenHeader')}</span>
-                    <strong>{surveys.length}</strong>
+                    <strong>{boardSurveys.length}</strong>
                   </div>
                   <div className="mmon-list">
                     {previewSurveys.slice(0, 2).map((s, idx) => (
