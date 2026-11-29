@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { apiRequest } from './api';
-import { getTakeSurveyLockState } from './surveyGuard';
+import { getTakeSurveyLockState, getEditSurveyLockState } from './surveyGuard';
 
 describe('Feature F-01..F-04: Client UI Architecture & Logic Tests (Issue #9)', () => {
   it('API Client: apiRequest is exported and sets credentials to include', () => {
@@ -199,5 +199,19 @@ describe('Feature F-01..F-04: Client UI Architecture & Logic Tests (Issue #9)', 
     });
     expect(activeFuture.locked).toBe(false);
     expect(activeFuture.reason).toBeNull();
+  });
+
+  it('TEST-46-UI (AC-44 / F-05): EditSurveyPage unlocks DRAFT and locks PUBLISHED/CLOSED with notice', () => {
+    const draftState = getEditSurveyLockState('DRAFT');
+    expect(draftState.canEdit).toBe(true);
+    expect(draftState.lockNotice).toBeNull();
+
+    const publishedState = getEditSurveyLockState('PUBLISHED');
+    expect(publishedState.canEdit).toBe(false);
+    expect(publishedState.lockNotice).toContain('Only draft surveys can be edited.');
+
+    const closedState = getEditSurveyLockState('CLOSED');
+    expect(closedState.canEdit).toBe(false);
+    expect(closedState.lockNotice).toContain('Only draft surveys can be edited.');
   });
 });

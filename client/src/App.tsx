@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Routes,
   Route,
@@ -10,7 +10,7 @@ import {
 } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { apiRequest, ApiErrorShape } from './api';
-import { getTakeSurveyLockState } from './surveyGuard';
+import { getTakeSurveyLockState, getEditSurveyLockState } from './surveyGuard';
 import { formatRemainingHoursMinutes, get24hReminderSurveys } from './cozySurveyHelpers';
 import { useTheme } from './ThemeContext';
 import { useLanguage } from './i18n';
@@ -1044,14 +1044,24 @@ const OwnerDashboardPage: React.FC = () => {
                   </button>
 
                   {s.status === 'DRAFT' && (
-                    <button
-                      type="button"
-                      className="btn-publish-draft"
-                      onClick={() => handlePublish(s.id)}
-                      data-testid={`publish-btn-${s.id}`}
-                    >
-                      เผยแพร่ (Publish)
-                    </button>
+                    <>
+                      <Link
+                        to={`/owner/surveys/${s.id}/edit`}
+                        className="btn btn-outline"
+                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
+                        data-testid={`edit-survey-link-${s.id}`}
+                      >
+                        แก้ไข (Edit)
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn-publish-draft"
+                        onClick={() => handlePublish(s.id)}
+                        data-testid={`publish-btn-${s.id}`}
+                      >
+                        เผยแพร่ (Publish)
+                      </button>
+                    </>
                   )}
 
                   {s.status === 'PUBLISHED' && (
@@ -1100,12 +1110,373 @@ const OwnerDashboardPage: React.FC = () => {
 // ---------------------------------------------------------------------------
 // Create Survey Page
 // ---------------------------------------------------------------------------
+type SurveyQuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'RATING' | 'SHORT_TEXT';
+
 interface DraftQuestionForm {
   text: string;
-  type: 'SINGLE_CHOICE' | 'RATING';
+  type: SurveyQuestionType;
   required: boolean;
   options: string[];
 }
+
+function toDatetimeLocalValue(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+interface EditSurveyDetailDto {
+  id: string;
+  title: string;
+  description: string | null;
+  mode: 'IDENTIFIED' | 'ANONYMOUS';
+  status: 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+  targetDepartment?: string | null;
+  closesAt?: string | null;
+  questions: {
+    id: string;
+    text: string;
+    type: SurveyQuestionType;
+    required: boolean;
+    orderIndex: number;
+    options: { id: string; text: string; orderIndex: number }[];
+  }[];
+}
+
+const EditSurveyPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED' | 'CLOSED'>('DRAFT');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [mode, setMode] = useState<'IDENTIFIED' | 'ANONYMOUS'>('IDENTIFIED');
+  const [targetDepartment, setTargetDepartment] = useState<string>('');
+  const [closesAt, setClosesAt] = useState('');
+  const [questions, setQuestions] = useState<DraftQuestionForm[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    apiRequest<EditSurveyDetailDto>(`/api/surveys/${id}`)
+      .then((data) => {
+        setStatus(data.status);
+        setTitle(data.title);
+        setDescription(data.description || '');
+        setMode(data.mode);
+        setTargetDepartment(data.targetDepartment || '');
+        setClosesAt(toDatetimeLocalValue(data.closesAt));
+        setQuestions(
+          data.questions.map((q) => ({
+            text: q.text,
+            type: q.type,
+            required: q.required,
+            options:
+              q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE'
+                ? q.options.map((o) => o.text)
+                : [],
+          }))
+        );
+      })
+      .catch((err) => setError(err.message || 'ไม่สามารถโหลดข้อมูลแบบสอบถามได้'))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const moveQuestion = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= questions.length) return;
+    const copy = [...questions];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(target, 0, moved);
+    setQuestions(copy);
+  };
+
+  const addQuestion = () => {
+    setQuestions([...questions, { text: '', type: 'SINGLE_CHOICE', required: true, options: ['', ''] }]);
+  };
+
+  const removeQuestion = (idx: number) => {
+    if (questions.length <= 1) return;
+    setQuestions(questions.filter((_, i) => i !== idx));
+  };
+
+  const updateQuestion = (idx: number, patch: Partial<DraftQuestionForm>) => {
+    const copy = [...questions];
+    copy[idx] = { ...copy[idx], ...patch };
+    if (
+      (patch.type === 'SINGLE_CHOICE' || patch.type === 'MULTIPLE_CHOICE') &&
+      copy[idx].options.length < 2
+    ) {
+      copy[idx].options = ['', ''];
+    }
+    setQuestions(copy);
+  };
+
+  const updateOption = (qIdx: number, optIdx: number, val: string) => {
+    const copy = [...questions];
+    const opts = [...copy[qIdx].options];
+    opts[optIdx] = val;
+    copy[qIdx] = { ...copy[qIdx], options: opts };
+    setQuestions(copy);
+  };
+
+  const addOption = (qIdx: number) => {
+    const copy = [...questions];
+    if (copy[qIdx].options.length >= 10) return;
+    copy[qIdx] = { ...copy[qIdx], options: [...copy[qIdx].options, ''] };
+    setQuestions(copy);
+  };
+
+  const removeOption = (qIdx: number, optIdx: number) => {
+    const copy = [...questions];
+    if (copy[qIdx].options.length <= 2) return;
+    copy[qIdx] = { ...copy[qIdx], options: copy[qIdx].options.filter((_, i) => i !== optIdx) };
+    setQuestions(copy);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || status !== 'DRAFT') return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      let closesAtPayload: string | null = null;
+      if (closesAt.trim()) {
+        const parsedDate = new Date(closesAt);
+        closesAtPayload = Number.isNaN(parsedDate.getTime()) ? closesAt : parsedDate.toISOString();
+      }
+      await apiRequest(`/api/surveys/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title,
+          description: description || null,
+          mode,
+          targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
+          closesAt: closesAtPayload,
+          questions: questions.map((q) => ({
+            text: q.text,
+            type: q.type,
+            required: q.required,
+            ...(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? { options: q.options } : {}),
+          })),
+        }),
+      });
+      navigate('/owner/surveys');
+    } catch (err: any) {
+      const apiErr = err as ApiErrorShape;
+      if (apiErr.details && apiErr.details.length > 0) {
+        setError(apiErr.details.map((d) => `${d.field}: ${d.message}`).join(' | '));
+      } else {
+        setError(apiErr.message || 'ไม่สามารถบันทึกการแก้ไขได้');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="container">
+        <div className="empty-state">กำลังโหลดข้อมูลแบบสอบถาม...</div>
+      </div>
+    );
+  }
+
+  const editLock = getEditSurveyLockState(status);
+
+  return (
+    <div className="container" style={{ maxWidth: '820px' }}>
+      <div className="page-header">
+        <div>
+          <Link to="/owner/surveys" style={{ fontSize: '0.88rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
+            ← กลับหน้าจัดการแบบสอบถาม
+          </Link>
+          <h2 className="page-title" style={{ marginTop: '0.35rem' }}>
+            แก้ไขแบบสอบถามฉบับร่าง (Edit Draft Survey)
+          </h2>
+        </div>
+      </div>
+
+      {!editLock.canEdit && (
+        <div className="alert alert-error" data-testid="edit-non-draft-notice">
+          {editLock.lockNotice}
+        </div>
+      )}
+
+      {error && (
+        <div className="alert alert-error" data-testid="edit-survey-error">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="card" style={{ opacity: status !== 'DRAFT' ? 0.65 : 1 }}>
+        <fieldset disabled={status !== 'DRAFT' || submitting} style={{ border: 'none', padding: 0, margin: 0 }}>
+          <div className="form-group">
+            <label className="form-label">ชื่อแบบสอบถาม *</label>
+            <input
+              type="text"
+              className="input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              data-testid="edit-survey-title-input"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">คำอธิบาย</label>
+            <textarea
+              className="textarea"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="form-group">
+              <label className="form-label">โหมดแบบสอบถาม</label>
+              <select
+                className="select"
+                value={mode}
+                onChange={(e) => setMode(e.target.value as 'IDENTIFIED' | 'ANONYMOUS')}
+              >
+                <option value="IDENTIFIED">ระบุตัวตน (IDENTIFIED)</option>
+                <option value="ANONYMOUS">ไม่ระบุตัวตน (ANONYMOUS)</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">ภาควิชาเป้าหมาย (Target Department)</label>
+              <select
+                className="select"
+                value={targetDepartment}
+                onChange={(e) => setTargetDepartment(e.target.value)}
+                data-testid="edit-survey-dept-select"
+              >
+                <option value="">All Departments (ทุกภาควิชา)</option>
+                <option value="CPE">CPE</option>
+                <option value="ECE">ECE</option>
+                <option value="ISE">ISE</option>
+                <option value="CRE">CRE</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">วันเวลาปิดรับคำตอบอัตโนมัติ (Optional)</label>
+            <input
+              type="datetime-local"
+              className="input"
+              value={closesAt}
+              onChange={(e) => setClosesAt(e.target.value)}
+              data-testid="edit-survey-closes-at-input"
+            />
+          </div>
+
+          <h3 style={{ marginTop: '1.25rem', marginBottom: '0.75rem' }}>รายการคำถาม ({questions.length})</h3>
+          {questions.map((q, qIdx) => (
+            <div key={qIdx} className="question-box" style={{ marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <strong>คำถามข้อที่ {qIdx + 1}</strong>
+                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  <button type="button" className="btn btn-outline" onClick={() => moveQuestion(qIdx, -1)} disabled={qIdx === 0}>
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => moveQuestion(qIdx, 1)}
+                    disabled={qIdx === questions.length - 1}
+                  >
+                    ↓
+                  </button>
+                  {questions.length > 1 && (
+                    <button type="button" className="btn btn-danger" onClick={() => removeQuestion(qIdx)}>
+                      ลบข้อนี้
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="form-group">
+                <input
+                  type="text"
+                  className="input"
+                  value={q.text}
+                  onChange={(e) => updateQuestion(qIdx, { text: e.target.value })}
+                  placeholder="ข้อความคำถาม"
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <select
+                  className="select"
+                  value={q.type}
+                  onChange={(e) => updateQuestion(qIdx, { type: e.target.value as SurveyQuestionType })}
+                  style={{ maxWidth: '260px' }}
+                >
+                  <option value="SINGLE_CHOICE">ตัวเลือกเดียว (SINGLE_CHOICE)</option>
+                  <option value="MULTIPLE_CHOICE">หลายตัวเลือก (MULTIPLE_CHOICE)</option>
+                  <option value="RATING">ให้คะแนน 1–5 (RATING)</option>
+                  <option value="SHORT_TEXT">คำตอบสั้น (SHORT_TEXT)</option>
+                </select>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
+                  <input
+                    type="checkbox"
+                    checked={q.required}
+                    onChange={(e) => updateQuestion(qIdx, { required: e.target.checked })}
+                  />
+                  บังคับตอบ (Required)
+                </label>
+              </div>
+
+              {(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && (
+                <div style={{ paddingLeft: '0.75rem' }}>
+                  {q.options.map((opt, optIdx) => (
+                    <div key={optIdx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.4rem' }}>
+                      <input
+                        type="text"
+                        className="input"
+                        value={opt}
+                        onChange={(e) => updateOption(qIdx, optIdx, e.target.value)}
+                        placeholder={`ตัวเลือกที่ ${optIdx + 1}`}
+                        required
+                      />
+                      {q.options.length > 2 && (
+                        <button type="button" className="btn btn-outline" onClick={() => removeOption(qIdx, optIdx)}>
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {q.options.length < 10 && (
+                    <button type="button" className="btn btn-outline" onClick={() => addOption(qIdx)}>
+                      + เพิ่มตัวเลือก
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.25rem' }}>
+            <button type="button" className="btn btn-outline" onClick={addQuestion}>
+              + เพิ่มคำถาม
+            </button>
+            <button type="submit" className="btn btn-primary" data-testid="save-edit-survey-btn" disabled={submitting}>
+              {submitting ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข (Save Draft)'}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </div>
+  );
+};
 
 const CreateSurveyPage: React.FC = () => {
   const navigate = useNavigate();
@@ -2223,6 +2594,14 @@ export const App: React.FC = () => {
           element={
             <ProtectedRoute allowedRole="OWNER">
               <CreateSurveyPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/surveys/:id/edit"
+          element={
+            <ProtectedRoute allowedRole="OWNER">
+              <EditSurveyPage />
             </ProtectedRoute>
           }
         />
