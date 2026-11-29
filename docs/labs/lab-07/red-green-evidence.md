@@ -18,7 +18,7 @@
 | **Part A Merged (Spec & Review)** | `c21b6a0` | `2026-11-29 18:44` | Merge PR `#63` (`CR-01` impact analysis, SRS/SDS/Contracts/Traceability `v1.1`, CI `lab-7-staging`) after peer review by `@lmaybelgracel` | CI `test-and-docker`: `SUCCESS` |
 | **Commit 1 (RED)** | `0188881` | `2026-11-29 18:48` | `test(lab7): add RED automated tests for CR-01 closesAt deadline enforcement (#60)` (`server/tests/lab7-closes-at.test.ts`) | **RED (`EV-B01`):** `4 failed / 0 passed / 0 skipped` on untouched pre-change code |
 | **Commit 2 (GREEN)** | `4127ca3` | `2026-11-29 18:51` | `feat(lab7): implement CR-01 closesAt deadline enforcement and UI guards (GREEN #60)` | **GREEN (`EV-B02`–`EV-B05`):** `45/45` server tests, `9/9` client tests, `0` build errors; GitHub Actions PostgreSQL 16 CI `#46259476294` `SUCCESS` |
-| **Review Follow-Up** | *(PR `#64` head)* | `2026-11-29 19:05` | Strict ISO-8601 + calendar rollover validation (`parseStrictIso8601Timestamp`) & expanded `TEST-41` invalid-date assertions per `@phatthidawadi` peer review | **GREEN:** `45/45` server tests, `9/9` client tests, `0` build errors |
+| **Review Follow-Up** | `328b99e` | `2026-11-29 19:05` | Strict ISO-8601 + calendar rollover validation (`parseStrictIso8601Timestamp`) & expanded `TEST-41` invalid-date assertions per `@phatthidawadi` peer review | **GREEN:** `45/45` server tests, `9/9` client tests, `0` build errors; CI `#46260508503` (head `328b99e`) & `#46260972123` (merged `3da4415`) `SUCCESS` |
 
 ---
 
@@ -91,7 +91,7 @@ No database schema or migration changes were needed (`Survey.closesAt DateTime?`
 - **Evidence ID:** `EV-B03` | **Timestamp:** `2026-11-29 19:04:39 +07:00`
 - **Command:** `DATABASE_URL="postgresql://pollipop:<password>@localhost:5432/pollipop_test?schema=public" npm --prefix server test`
 - **Result:** **`7 passed suites` | `45 passed, 0 failed, 0 skipped`** (`7.31s`) — zero existing tests weakened, modified, or skipped.
-- **GitHub Actions PostgreSQL 16 CI Verification:** Workflow `CI (Tests & Docker)` (`test-and-docker`, Run `#46259476294` / Check Run `#141335605115` on `PR #64` against PostgreSQL 16 service container) completed **`SUCCESS`** (migrating Prisma schema, seeding, running all 45 server integration tests, 9 client unit tests, production builds, and Docker image build).
+- **GitHub Actions PostgreSQL 16 CI Verification:** Workflow `CI (Tests & Docker)` (`test-and-docker`) completed **`SUCCESS`** across all Lab 7 Part B stages against PostgreSQL 16 service container: Run `#46259476294` (initial GREEN `ada2f46`), Run `#46260508503` (strict ISO-8601 follow-up `328b99e` on PR `#64`), and Run `#46260972123` (merged `lab-7-staging` `3da4415` on Release PR `#65`) — migrating Prisma schema, seeding, running all 45 server integration tests, 9 client unit tests, production builds, and Docker image build.
 
 | Test Suite File | Test IDs Covered | Passed / Failed / Skipped | Why Relevant to Regression Protection |
 | :--- | :--- | :---: | :--- |

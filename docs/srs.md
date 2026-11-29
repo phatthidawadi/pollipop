@@ -41,15 +41,15 @@ The system enforces strict role-based access control (RBAC) across two distinct 
 
 * **Sprint 1: Core Vertical Slice & Cloud-Ready Baseline (Deliverable 1 & Lab 5)**
   * **Authentication & RBAC:** Database-backed session authentication (`pollipop_sid` HTTP-only, SameSite=Lax cookie) with `bcrypt` password hashing, role enforcement (`OWNER` vs `RESPONDENT`), and Back-button cache invalidation (`Cache-Control: no-store` + `pageshow` handler).
-  * **Survey Lifecycle:** Creation of `IDENTIFIED` mode surveys supporting `SINGLE_CHOICE` (2–10 choices) and `RATING` (integer scale 1–5) questions with `required` flags; state progression from `DRAFT` to `PUBLISHED` and manual `CLOSED`; immutability guarantee once published.
+  * **Survey Lifecycle:** Creation of `IDENTIFIED` and `ANONYMOUS` surveys supporting `SINGLE_CHOICE` (2–10 choices) and `RATING` (integer scale 1–5) questions with `required` flags; state progression from `DRAFT` to `PUBLISHED` and manual `CLOSED`; optional automatic deadline enforcement via `closesAt` (`v1.1` / Lab 7 `CR-01`, exact boundary `now >= closesAt`); immutability guarantee once published.
   * **Respondent Participation:** Listing of published surveys with `answered` status and `responseId`; validated response submission under an atomic database transaction; database-enforced duplicate prevention (`(surveyId, userId)` unique constraint); inspection of own submitted answers.
   * **Aggregate Analytics:** Server-side aggregate summary calculation for survey owners (total response count, option distribution counts and percentages, mean rating calculated to 2 decimal places with rating distributions).
   * **Cloud & Operations Baseline:** System health check (`GET /api/health`) and database readiness probe (`GET /api/ready`), fully idempotent database seeding (`prisma.user.upsert`), and Dockerization for GCP Cloud Run and Cloud SQL.
 
-* **Sprint 2: Core Expansion — Anonymous Mode, Department Eligibility & New Types (Deliverable 2)**
-  * **True Anonymity (`ANONYMOUS`):** Clean architectural separation of participation tracking (`SurveyParticipation`) from answers (`Response` where `respondentId = null`).
+* **Sprint 2: Core Expansion — Department Eligibility & New Question Types (Deliverable 2)**
+  * **True Anonymity (`ANONYMOUS`):** Clean architectural separation of participation tracking (`SurveyParticipation`) from answers (`Response` where `respondentId = null`) with expanded Sprint 2 UI enhancements.
   * **Extended Question Types:** Multi-select questions (`MULTIPLE_CHOICE`) and open-ended feedback (`SHORT_TEXT`).
-  * **Department Eligibility & Scheduled Expiration:** Survey restriction by student department (`department` attribute) and automatic survey closure based on `closesAt` timestamps.
+  * **Department Eligibility:** Survey restriction by student department (`department` attribute).
 
 * **Sprint 3: Analytics Export, Hardening & Final Release (Deliverable 3 & Labs 6–7)**
   * **CSV Data Export:** Exporting aggregate summaries and raw response datasets while honoring anonymity rules.
