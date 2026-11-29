@@ -27,9 +27,10 @@
 
 - **Tested Commit:** `cbaad3e` (zero application code modified; tests executed directly against baseline implementation from `049a220` / `421f60a`)
 - **Command Executed (`2026-11-29 16:25 GMT+7`):**
-  ```powershell
-  $env:DATABASE_URL="file:./dev.db"; npm --prefix server test -- tests/lab6-uat-regressions.test.ts
+  ```bash
+  DATABASE_URL="postgresql://pollipop:<password>@localhost:5432/pollipop_test?schema=public" npm --prefix server test -- tests/lab6-uat-regressions.test.ts
   ```
+  *(Executed locally against the isolated dev test DB; PostgreSQL 16 CI verification recorded in Section 4.1 below.)*
 - **Test File & IDs:** `server/tests/lab6-uat-regressions.test.ts` (`REG-50`, `REG-51`, `REG-52`)
 - **Counts:** `1 failed (1)` file | **`3 failed | 0 passed | 0 skipped (3)`**
 - **Actual RED Assertion Output (`EV-D01`):**
@@ -64,9 +65,10 @@
 ### 4.1 Server Full Integration & Regression Suite (`EV-D02`)
 - **Tested Commit:** `d67e019`
 - **Command Executed (`2026-11-29 16:27 GMT+7`):**
-  ```powershell
-  $env:DATABASE_URL="file:./dev.db"; npm --prefix server test
+  ```bash
+  DATABASE_URL="postgresql://pollipop:<password>@localhost:5432/pollipop_test?schema=public" npm --prefix server test
   ```
+- **PostgreSQL 16 CI Verification:** [`CI (Tests & Docker) / test-and-docker` Run `#46247854092`](https://github.com/phatthidawadi/pollipop/actions/runs/46247854092) — **`SUCCESS`** (41/41 PostgreSQL server integration tests, 8/8 client unit tests, production builds, and Docker image build passed on PR `#55`).
 - **Actual GREEN Output:**
   ```text
   ✓ tests/lab6-uat-regressions.test.ts (3 tests) 406ms
@@ -106,5 +108,5 @@
 ---
 
 ## 5. Next Step (Peer Review, CI & Production Release)
-- Open Fix PR (`fix/lab6-uat-defects` → `lab-6-staging`, `Closes #45`, `Fixes #50`, `Fixes #51`, `Fixes #52`) for `@phatthidawadi` to review and verify PostgreSQL CI (`test-and-docker`) passes.
+- Open Fix PR (`fix/lab6-uat-defects` → `lab-6-staging`, `Closes #45`, `Addresses #50, #51, #52` — to be closed upon production deployment and partner retest in Issue `#46`) for `@phatthidawadi` to review and verify PostgreSQL CI (`test-and-docker`) passes.
 - After merge into `lab-6-staging`, `@phatthidawadi` will execute **Issue 23 (`#46`)** to release to `main`, deploy the new Cloud Run revision, run smoke checks, and hand off to Team `Pocket48` for Independent Retest & final Sprint 1 acceptance sign-off.
