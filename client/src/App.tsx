@@ -1359,6 +1359,8 @@ const EditSurveyPage: React.FC = () => {
               >
                 <option value="">All Departments (ทุกภาควิชา)</option>
                 <option value="CPE">CPE</option>
+                <option value="ENV">ENV</option>
+                <option value="ME">ME</option>
                 <option value="ECE">ECE</option>
                 <option value="ISE">ISE</option>
                 <option value="CRE">CRE</option>
@@ -1641,6 +1643,8 @@ const CreateSurveyPage: React.FC = () => {
             >
               <option value="">All Departments (ทุกภาควิชา)</option>
               <option value="CPE">CPE</option>
+              <option value="ENV">ENV</option>
+              <option value="ME">ME</option>
               <option value="ECE">ECE</option>
               <option value="ISE">ISE</option>
               <option value="CRE">CRE</option>
