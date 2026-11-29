@@ -8,7 +8,7 @@
 **Linked Issue:** Issue 28 (`#62`, label `lab7`)  
 **Repository:** `https://github.com/phatthidawadi/pollipop` (Public)  
 **Assessed Production Release:** `main @ ab640f51cea82f6d45b45025a0d7ec318cda1399` / Cloud Run Revision **`sda0ec11f-00009-j6d`** (`https://sda0ec11f-4d7hbszvwq-as.a.run.app`)  
-**Snapshot Timestamp:** `2026-11-29 19:51 GMT+7`
+**Snapshot Timestamp:** `2026-11-29 19:52 GMT+7`
 
 ---
 
@@ -20,11 +20,11 @@ All five metrics strictly scope to `phatthidawadi/pollipop` (zero unrelated repo
 
 | Metric ID | Metric Name | Definition & Scope (`phatthidawadi/pollipop`) | Observation Window / Snapshot (`GMT+7`) | Observed Value | Source / Evidence ID |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **M-01** | **Completed Lab 7 Issues** | GitHub Issues labeled `lab7` closed during Lab 7 execution (excluding duplicates/cancelled). | `2026-11-29 18:22–19:51` | **`3 / 4` (`75.0%`)** completed; `0` duplicates; `0` cancelled; `1` open (`#62` Part C/D) | §1.2 Table `SRC-01` |
-| **M-02** | **Merged Lab 7 PRs** | Pull Requests labeled `lab7` merged into `lab-7-staging` or `main` after peer review. | `2026-11-29 18:30–19:51` | **`4 / 4` (`100.0%`)** merged (`3` → `lab-7-staging`, `1` → `main`) | §1.2 Table `SRC-02` |
+| **M-01** | **Completed Lab 7 Issues** | GitHub Issues labeled `lab7` closed during Lab 7 execution (excluding duplicates/cancelled). | `2026-11-29 18:22–19:52` | **`3 / 4` (`75.0%`)** completed; `0` duplicates; `0` cancelled; `1` open (`#62` Part C/D) | §1.2 Table `SRC-01` |
+| **M-02** | **Merged Lab 7 PRs** | Pull Requests labeled `lab7` merged into `lab-7-staging` or `main` after peer review. | `2026-11-29 18:30–19:52` | **`4 / 4` (`100.0%`)** merged (`3` → `lab-7-staging`, `1` → `main`) | §1.2 Table `SRC-02` |
 | **M-03** | **Automated Test Results** | Passed / failed / skipped counts across Server PostgreSQL 16 integration (`7` suites) + Client unit (`1` suite) on the assessed release commit. | Snapshot `2026-11-29 19:26` (`main @ ab640f51`, Run `#46262283991`) | **`54 / 54` (`100.0%`)** passed, `0` failed, `0` skipped (`45` server + `9` client) | §1.2 Table `SRC-03` (`EV-B03`, `EV-B04`) |
-| **M-04** | **UAT & Maintenance Defect Status** | Incoming Sprint 1 UAT + Lab 7 maintenance defects opened vs. resolved (*resolved* = reviewed fix PR merged + regression test passing in CI + verified on live Cloud Run). | `2026-11-29 14:39–19:51` (Lab 6–7 maintenance lifecycle) | **`3` opened, `3` resolved (`100.0%`, `3/3`), `0` open** (`0` new Lab 7 defects) | §1.2 Table `SRC-04` |
-| **M-05** | **CI & Deploy Run Outcomes** | Completed `CI (Tests & Docker)` and `Deploy demo` GitHub Actions runs across Lab 7 branches (`docs/lab7-*`, `feat/lab7-*`, `lab-7-staging`, `main @ ab640f51`). | `2026-11-29 18:30–19:51` | **`12 / 12` (`100.0%`)** succeeded (`11` CI + `1` Deploy demo), `0` failed, `0` cancelled | §1.2 Table `SRC-05` |
+| **M-04** | **UAT & Maintenance Defect Status** | Incoming Sprint 1 UAT + Lab 7 maintenance defects opened vs. resolved (*resolved* = reviewed fix PR merged + regression test passing in CI + verified on live Cloud Run). | `2026-11-29 14:39–19:52` (Lab 6–7 maintenance lifecycle) | **`3` opened, `3` resolved (`100.0%`, `3/3`), `0` open** (`0` new Lab 7 defects) | §1.2 Table `SRC-04` |
+| **M-05** | **CI & Deploy Run Outcomes** | Completed `CI (Tests & Docker)` and `Deploy demo` GitHub Actions runs across Lab 7 branches (`docs/lab7-*`, `feat/lab7-*`, `lab-7-staging`, `main @ ab640f51`). | `2026-11-29 18:30–19:52` | **`13 / 13` (`100.0%`)** succeeded (`12` CI + `1` Deploy demo), `0` failed, `0` cancelled | §1.2 Table `SRC-05` |
 
 ---
 
@@ -32,7 +32,7 @@ All five metrics strictly scope to `phatthidawadi/pollipop` (zero unrelated repo
 
 #### `SRC-01` — Lab 7 Issues (`M-01`: `3/4` closed, `0` duplicates, `0` cancelled)
 
-| Issue ID | Title (Abbreviated) | Assignee | Status at `19:51` | Closed Timestamp (`GMT+7`) | Category |
+| Issue ID | Title (Abbreviated) | Assignee | Status at `19:52` | Closed Timestamp (`GMT+7`) | Category |
 | :---: | :--- | :--- | :---: | :--- | :--- |
 | `#59` | Issue 25: Part A Change Request (`CR-01`), Impact Analysis & Contract `v1.1` | `@phatthidawadi` | `closed` | `2026-11-29 18:47:28` | Completed |
 | `#60` | Issue 26: Part B Automated RED Tests, `closesAt` GREEN & Regression | `@lmaybelgracel` | `closed` | `2026-11-29 19:09:22` | Completed |
@@ -56,13 +56,13 @@ All five metrics strictly scope to `phatthidawadi/pollipop` (zero unrelated repo
 
 #### `SRC-04` — Defect Status (`M-04`: `3` opened, `3` resolved, `0` open)
 
-| Defect ID | Severity | Summary | Resolution Evidence | Status at `19:51` |
+| Defect ID | Severity | Summary | Resolution Evidence | Status at `19:52` |
 | :---: | :---: | :--- | :--- | :---: |
 | `#50` (`DEF-P-01`) | Minor | `GET /api/surveys` omitted `questionCount` | Fixed in PR `#55` (`REG-50`); preserved on `ab640f51` | `Resolved / Closed` |
 | `#51` (`DEF-P-02`) | Minor | `/surveys/:id` remained interactive when answered/closed | Fixed in PR `#55` (`REG-51`); extended in PR `#64` (`EXPIRED`) | `Resolved / Closed` |
 | `#52` (`DEF-P-03`) | Minor | Login `401` message differed for unknown email vs. wrong password | Fixed in PR `#55` (`REG-52`); preserved on `ab640f51` | `Resolved / Closed` |
 
-#### `SRC-05` — Completed Lab 7 CI & Deployment Runs (`M-05`: `12/12` `SUCCESS`, `0` failed, `0` cancelled)
+#### `SRC-05` — Completed Lab 7 CI & Deployment Runs (`M-05`: `13/13` `SUCCESS`, `0` failed, `0` cancelled)
 
 | Run ID | Workflow | Branch / Commit | Outcome | Timestamp (`GMT+7`) |
 | :---: | :--- | :--- | :---: | :--- |
@@ -78,12 +78,13 @@ All five metrics strictly scope to `phatthidawadi/pollipop` (zero unrelated repo
 | `#46262283991` | `CI (Tests & Docker)` | `main @ ab640f51` | `success` | `2026-11-29 19:26:34` |
 | `#46262284029` | `Deploy demo` | `main @ ab640f51` (`sda0ec11f-00009-j6d`) | `success` | `2026-11-29 19:26:34` |
 | `#46263869519` | `CI (Tests & Docker)` | `docs/lab7-release-verification @ 06ff1666` | `success` | `2026-11-29 19:44:50` |
+| `#46264428661` | `CI (Tests & Docker)` | `lab-7-staging @ ad0cbc06` | `success` | `2026-11-29 19:51:23` |
 
 ---
 
 ### 1.3 Evidence-Based Interpretation (`≤ 100 Words`)
 
-Although all 54/54 automated tests and 12/12 completed Lab 7 CI/deployment runs passed with 0 open defects, two evidence-backed risks remain: peer reviews had to catch strict ISO-8601 calendar-rollover and cross-document version drift manually before merge, and `deploy/smoke_test.py` skipped optional authenticated login verification (`EV-P01`) because `SMOKE_EMAIL`/`SMOKE_PASSWORD` were unset locally. Before Final Release (Deliverable 3), `@phatthidawadi` will configure `SMOKE_EMAIL`/`SMOKE_PASSWORD` in the GitHub Actions `demo` environment to achieve 0 skipped smoke checks, and `@lmaybelgracel` will add a PR checklist enforcing SRS/SDS/Contract/Traceability version alignment.
+Although all 54/54 automated tests and 13/13 completed Lab 7 CI/deployment runs passed with 0 open defects, two evidence-backed risks remain: peer reviews had to catch strict ISO-8601 calendar-rollover and cross-document version drift manually before merge, and `deploy/smoke_test.py` skipped optional authenticated login verification (`EV-P01`) because `SMOKE_EMAIL`/`SMOKE_PASSWORD` were unset locally. Before Final Release (Deliverable 3), `@phatthidawadi` will configure `SMOKE_EMAIL`/`SMOKE_PASSWORD` in the GitHub Actions `demo` environment to achieve 0 skipped smoke checks, and `@lmaybelgracel` will add a PR checklist enforcing SRS/SDS/Contract/Traceability version alignment.
 
 *(Word count: `81` words — strictly within the `100`-word limit.)*
 
