@@ -174,7 +174,7 @@ describe('Feature F-07: Department Eligibility & Extended Question Types API (TE
       .send({
         title: 'F-07 Multiple Choice Integration Survey',
         mode: 'IDENTIFIED',
-        targetDepartment: 'CPE',
+        targetDepartment: null,
         questions: [
           {
             text: 'Which tools do you use?',
