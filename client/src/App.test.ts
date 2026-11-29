@@ -135,4 +135,69 @@ describe('Feature F-01..F-04: Client UI Architecture & Logic Tests (Issue #9)', 
     expect(openSurvey.locked).toBe(false);
     expect(openSurvey.reason).toBeNull();
   });
+
+  it('TEST-44-UI (AC-42 / Lab 7 CR-01): TakeSurveyPage locks expired surveys while preserving ALREADY_SUBMITTED and CLOSED priority', () => {
+    const expiredOpen = getTakeSurveyLockState({
+      status: 'PUBLISHED',
+      mode: 'IDENTIFIED',
+      answered: false,
+      responseId: null,
+      closesAt: '2026-01-01T00:00:00.000Z',
+      isExpired: true,
+    });
+    expect(expiredOpen.locked).toBe(true);
+    expect(expiredOpen.reason).toBe('EXPIRED');
+    expect(expiredOpen.title).toBe('แบบสอบถามนี้หมดเวลารับคำตอบแล้ว');
+    expect(expiredOpen.responseId).toBeNull();
+
+    // ALREADY_SUBMITTED (IDENTIFIED) takes priority over isExpired: true
+    const answeredExpiredIdentified = getTakeSurveyLockState({
+      status: 'PUBLISHED',
+      mode: 'IDENTIFIED',
+      answered: true,
+      responseId: 'resp-777',
+      closesAt: '2026-01-01T00:00:00.000Z',
+      isExpired: true,
+    });
+    expect(answeredExpiredIdentified.locked).toBe(true);
+    expect(answeredExpiredIdentified.reason).toBe('ALREADY_SUBMITTED');
+    expect(answeredExpiredIdentified.responseId).toBe('resp-777');
+
+    // ALREADY_SUBMITTED (ANONYMOUS / AC-36) preserves responseId: null over isExpired: true
+    const answeredExpiredAnon = getTakeSurveyLockState({
+      status: 'PUBLISHED',
+      mode: 'ANONYMOUS',
+      answered: true,
+      responseId: null,
+      closesAt: '2026-01-01T00:00:00.000Z',
+      isExpired: true,
+    });
+    expect(answeredExpiredAnon.locked).toBe(true);
+    expect(answeredExpiredAnon.reason).toBe('ALREADY_SUBMITTED');
+    expect(answeredExpiredAnon.responseId).toBeNull();
+
+    // CLOSED takes priority over isExpired: true
+    const closedExpired = getTakeSurveyLockState({
+      status: 'CLOSED',
+      mode: 'IDENTIFIED',
+      answered: false,
+      responseId: null,
+      closesAt: '2026-01-01T00:00:00.000Z',
+      isExpired: true,
+    });
+    expect(closedExpired.locked).toBe(true);
+    expect(closedExpired.reason).toBe('CLOSED');
+
+    // Active future deadline or null deadline stays unlocked
+    const activeFuture = getTakeSurveyLockState({
+      status: 'PUBLISHED',
+      mode: 'IDENTIFIED',
+      answered: false,
+      responseId: null,
+      closesAt: new Date(Date.now() + 3600_000).toISOString(),
+      isExpired: false,
+    });
+    expect(activeFuture.locked).toBe(false);
+    expect(activeFuture.reason).toBeNull();
+  });
 });

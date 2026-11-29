@@ -532,6 +532,16 @@ const LoginPage: React.FC = () => {
   );
 };
 
+function formatSurveyDeadline(closesAt?: string | null): string | null {
+  if (!closesAt) return null;
+  const d = new Date(closesAt);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString('th-TH', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Owner Survey Dashboard
 // ---------------------------------------------------------------------------
@@ -541,6 +551,8 @@ interface OwnerSurveyItem {
   description: string | null;
   mode: string;
   status: 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+  closesAt?: string | null;
+  isExpired?: boolean;
   questionCount: number;
   responseCount: number;
 }
@@ -779,6 +791,19 @@ const OwnerDashboardPage: React.FC = () => {
                       <span>
                         {s.responseCount > 0 ? `ผู้ตอบแล้ว ${s.responseCount} คน` : 'ยังไม่มีผู้ตอบ'}
                       </span>
+                      {s.closesAt && (
+                        <>
+                          <span className="meta-dot">•</span>
+                          <span
+                            className={`badge ${s.isExpired ? 'badge-closed' : 'badge-role'}`}
+                            data-testid={`survey-deadline-${s.id}`}
+                          >
+                            {s.isExpired
+                              ? `หมดเวลาแล้ว (${formatSurveyDeadline(s.closesAt)})`
+                              : `ปิดรับคำตอบ: ${formatSurveyDeadline(s.closesAt)}`}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -863,6 +888,7 @@ const CreateSurveyPage: React.FC = () => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [mode, setMode] = useState<'IDENTIFIED' | 'ANONYMOUS'>('IDENTIFIED');
+  const [closesAt, setClosesAt] = useState('');
   const [questions, setQuestions] = useState<DraftQuestionForm[]>([
     {
       text: '',
@@ -920,12 +946,18 @@ const CreateSurveyPage: React.FC = () => {
     setError(null);
     setSubmitting(true);
     try {
+      let closesAtPayload: string | null = null;
+      if (closesAt.trim()) {
+        const parsedDate = new Date(closesAt);
+        closesAtPayload = Number.isNaN(parsedDate.getTime()) ? closesAt : parsedDate.toISOString();
+      }
       await apiRequest('/api/surveys', {
         method: 'POST',
         body: JSON.stringify({
           title,
           description: description || undefined,
           mode,
+          closesAt: closesAtPayload,
           questions: questions.map((q) => ({
             text: q.text,
             type: q.type,
@@ -999,6 +1031,21 @@ const CreateSurveyPage: React.FC = () => {
               <option value="IDENTIFIED">IDENTIFIED (ระบุตัวตน — นักศึกษาตรวจดูคำตอบของตนเองย้อนหลังได้)</option>
               <option value="ANONYMOUS">ANONYMOUS (ไม่ระบุตัวตน — บันทึกผลแบบ Decoupled เพื่อคุ้มครองความเป็นส่วนตัว)</option>
             </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="survey-closes-at">กำหนดวัน-เวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)</label>
+            <input
+              id="survey-closes-at"
+              type="datetime-local"
+              className="input"
+              value={closesAt}
+              onChange={(e) => setClosesAt(e.target.value)}
+              data-testid="survey-closes-at-input"
+            />
+            <small style={{ color: 'var(--text-muted)', fontSize: '0.82rem', display: 'block', marginTop: '0.25rem' }}>
+              หากไม่ระบุ แบบสอบถามจะเปิดรับคำตอบจนกว่าเจ้าของจะกดปิดด้วยตนเอง (ต้องเป็นเวลาในอนาคต)
+            </small>
           </div>
 
           <hr style={{ margin: '1.75rem 0', borderColor: 'var(--border-subtle)' }} />
@@ -1146,6 +1193,8 @@ interface RespondentSurveyItem {
   description: string | null;
   mode: string;
   status: string;
+  closesAt?: string | null;
+  isExpired?: boolean;
   questionCount: number;
   answered: boolean;
   responseId: string | null;
@@ -1306,6 +1355,20 @@ const RespondentSurveyListPage: React.FC = () => {
                       <span className="badge badge-role" style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem' }}>
                         {s.mode === 'ANONYMOUS' ? 'ไม่ระบุชื่อ' : 'ระบุตัวตน'}
                       </span>
+                      {s.closesAt && (
+                        <>
+                          <span className="meta-dot">•</span>
+                          <span
+                            className={`badge ${s.isExpired ? 'badge-closed' : 'badge-role'}`}
+                            style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem' }}
+                            data-testid={`respondent-deadline-${s.id}`}
+                          >
+                            {s.isExpired
+                              ? 'หมดเวลารับคำตอบแล้ว'
+                              : `ปิดรับคำตอบ: ${formatSurveyDeadline(s.closesAt)}`}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1315,10 +1378,10 @@ const RespondentSurveyListPage: React.FC = () => {
                   {!s.answered ? (
                     <Link
                       to={`/surveys/${s.id}`}
-                      className="btn-primary-create"
+                      className={s.isExpired || s.status === 'CLOSED' ? 'btn btn-outline' : 'btn-primary-create'}
                       data-testid={`take-survey-link-${s.id}`}
                     >
-                      ทำแบบสอบถาม
+                      {s.isExpired ? 'หมดเวลาแล้ว' : s.status === 'CLOSED' ? 'ปิดรับคำตอบแล้ว' : 'ทำแบบสอบถาม'}
                     </Link>
                   ) : (
                     <>
@@ -1450,6 +1513,17 @@ const TakeSurveyPage: React.FC = () => {
             <span className="badge badge-mode" style={{ marginLeft: '0.4rem', fontSize: '0.75rem' }}>
               {survey.mode === 'ANONYMOUS' ? 'แบบสอบถามไม่ระบุชื่อ' : 'แบบสอบถามระบุตัวตน'}
             </span>
+            {survey.closesAt && (
+              <span
+                className={`badge ${survey.isExpired ? 'badge-closed' : 'badge-role'}`}
+                style={{ marginLeft: '0.4rem', fontSize: '0.75rem' }}
+                data-testid="take-survey-deadline-badge"
+              >
+                {survey.isExpired
+                  ? `หมดเวลารับคำตอบแล้ว (${formatSurveyDeadline(survey.closesAt)})`
+                  : `ปิดรับคำตอบ: ${formatSurveyDeadline(survey.closesAt)}`}
+              </span>
+            )}
           </div>
         </div>
 
