@@ -10,6 +10,7 @@ import {
 } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { apiRequest, ApiErrorShape } from './api';
+import { getTakeSurveyLockState } from './surveyGuard';
 
 // ---------------------------------------------------------------------------
 // Sweet Candy SVG Icons & Decorative Elements
@@ -1433,6 +1434,7 @@ const TakeSurveyPage: React.FC = () => {
   }
 
   const category = getSurveyCategory(survey.title, survey.description);
+  const lockState = getTakeSurveyLockState(survey);
 
   return (
     <div className="container" style={{ maxWidth: 760 }}>
@@ -1473,6 +1475,29 @@ const TakeSurveyPage: React.FC = () => {
                   to={`/responses/${submittedResponse.id}`}
                   className="btn btn-primary"
                   data-testid="confirmation-view-response-link"
+                >
+                  ตรวจสอบคำตอบของฉัน
+                </Link>
+              )}
+              <Link to="/surveys" className="btn btn-outline">
+                กลับหน้ารายการแบบสอบถาม
+              </Link>
+            </div>
+          </div>
+        ) : lockState.locked ? (
+          <div
+            className={lockState.reason === 'ALREADY_SUBMITTED' ? 'alert-success' : 'alert-error'}
+            data-testid="survey-locked-notice"
+            style={{ textAlign: 'center', padding: '1.75rem' }}
+          >
+            <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.2rem' }}>{lockState.title}</h3>
+            <p style={{ margin: '0 0 1.15rem 0', fontSize: '0.92rem' }}>{lockState.description}</p>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+              {lockState.responseId && (
+                <Link
+                  to={`/responses/${lockState.responseId}`}
+                  className="btn btn-primary"
+                  data-testid="locked-view-response-link"
                 >
                   ตรวจสอบคำตอบของฉัน
                 </Link>
