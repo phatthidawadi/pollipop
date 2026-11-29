@@ -33,7 +33,7 @@
 | :--- | :--- | :---: | :---: | :--- |
 | **Sprint 1 Baseline (Assessed / Defective)** | `main` (`PR #41`) | `049a220` | `sda0ec11f-00007-ngv` | Frozen Lab 5 release handed off to `Pocket48`; `#50`, `#51`, `#52` reproduced here. |
 | **RED Regression Tests** | `fix/lab6-uat-defects` (`PR #55`) | `cbaad3e` | *(staging/local)* | Added `REG-50`, `REG-51`, `REG-52` in `server/tests/lab6-uat-regressions.test.ts` — **3/3 FAILED** against untouched baseline. |
-| **GREEN Fixes & Client Guard** | `fix/lab6-uat-defects` (`PR #55`) | `d67e019` | *(staging/local)* | Fixed `#50`, `#51`, `#52` + added `REG-51-UI` — **41/41 server + 8/8 client PASSED**; CI `test-and-docker` green (`#46248268919`). |
+| **GREEN Fixes & Client Guard** | `fix/lab6-uat-defects` (`PR #55`) | `d67e019` | *(staging/local)* | Fixed `#50`, `#51`, `#52` + added `REG-51-UI` — **41/41 server + 8/8 client PASSED**; CI `test-and-docker` green (`#46247854092` on `d67e019`; `#46248268919` on final head `7315c5b` of `PR #55`). |
 | **Corrected `main` Release (Accepted)** | `main` (`Release PR #56`) | `fe794183` | `sda0ec11f-00008-2pw` | Merge commit of `lab-6-staging` into `main` (includes `cbaad3e` + `d67e019` + Lab 6 docs); deployed via `Deploy demo` Run `#46249104374`; **Accepted** by `Pocket48`. |
 
 ### 2.2 Partner Application (`il0lk3/pocKet48`)
@@ -48,8 +48,8 @@
 
 | Team Member | Owned Lab 6 Issues (`lab6`) | Authored PRs | Reviewed & Approved PRs | UAT Execution & Retest Role | Share |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| **ภัทร์ธิดาวดี อุ่นคำ**<br>`67070505225` (`@phatthidawadi`) | `#42` (Issue 19), `#44` (Issue 21), `#46` (Issue 23) — **3 Issues** | `PR #49`, `PR #54`, `PR #56`, Final Docs PR | `PR #53`, `PR #55`, `PR #57` | Manual browser UAT (`UAT-05`, `UAT-01`, `UAT-02`, `EXP-P1`–`P3`) & Manual Retest (`DEF-02` Cancel + Valid Save `13->14 records`, `UAT-01`/`02`) | **50.0%** |
-| **ปทิตญา แก้ววิเชียร**<br>`67070505220` (`@lmaybelgracel`) | `#43` (Issue 20), `#45` (Issue 22), `#47` (Issue 24) — **3 Issues** | `PR #53`, `PR #55`, `PR #57` | `PR #49`, `PR #54`, `PR #56`, Final Docs PR | Live UAT (`UAT-03`, `UAT-04`, `EXP-01`–`14`), Defect Fixes RED→GREEN (`#50`–`#52`), & Retest (`DEF-01`–`06`, `UAT-03`–`05`) | **50.0%** |
+| **ภัทร์ธิดาวดี อุ่นคำ**<br>`67070505225` (`@phatthidawadi`) | `#42` (Issue 19), `#44` (Issue 21), `#46` (Issue 23) — **3 Issues** | `PR #49`, `PR #54`, `PR #56`, `PR #58` | `PR #53`, `PR #55`, `PR #57` | Manual browser UAT (`UAT-05`, `UAT-01`, `UAT-02`, `EXP-P1`–`P3`) & Manual Retest (`DEF-02` Cancel + Valid Save `13->14 records`, `UAT-01`/`02`) | **50.0%** |
+| **ปทิตญา แก้ววิเชียร**<br>`67070505220` (`@lmaybelgracel`) | `#43` (Issue 20), `#45` (Issue 22), `#47` (Issue 24) — **3 Issues** | `PR #53`, `PR #55`, `PR #57` | `PR #49`, `PR #54`, `PR #56`, `PR #58` | Live UAT (`UAT-03`, `UAT-04`, `EXP-01`–`14`), Defect Fixes RED→GREEN (`#50`–`#52`), & Retest (`DEF-01`–`06`, `UAT-03`–`05`) | **50.0%** |
 
 ---
 
