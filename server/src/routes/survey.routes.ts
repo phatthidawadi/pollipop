@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { requireAuth, requireRole, setNoStoreHeaders } from '../auth';
-import { createSurveySchema, formatZodError, isSurveyExpired } from '../validation';
+import { createSurveySchema, updateSurveySchema, formatZodError, isSurveyExpired } from '../validation';
 import { submitSurveyResponseHandler } from './response.routes';
 import { calculateSurveySummary } from '../summary';
 
@@ -250,6 +250,105 @@ surveyRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
         code: 'INTERNAL_SERVER_ERROR',
         message: 'เกิดข้อผิดพลาดในการดึงรายละเอียดแบบสอบถาม',
       },
+    });
+  }
+});
+
+// F-05: PUT /api/surveys/:id — Edit Draft Survey (AC-43–AC-46 / TEST-45–TEST-48)
+surveyRouter.put('/:id', requireAuth, requireRole('OWNER'), async (req: Request, res: Response) => {
+  setNoStoreHeaders(res);
+  const { id } = req.params;
+  const currentUser = req.user!;
+
+  const parsed = updateSurveySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'ข้อมูลการแก้ไขแบบสอบถามไม่ถูกต้อง',
+        details: formatZodError(parsed.error),
+      },
+    });
+  }
+
+  const { title, description, mode, targetDepartment, closesAt, questions } = parsed.data;
+
+  try {
+    const survey = await prisma.survey.findUnique({ where: { id } });
+
+    if (!survey) {
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'ไม่พบแบบสอบถามที่ระบุ' } });
+    }
+
+    if (survey.ownerId !== currentUser.id) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'คุณไม่มีสิทธิ์แก้ไขแบบสอบถามนี้' } });
+    }
+
+    if (survey.status !== 'DRAFT') {
+      return res.status(409).json({
+        error: { code: 'SURVEY_NOT_DRAFT', message: 'สามารถแก้ไขได้เฉพาะแบบสอบถามที่อยู่ในสถานะฉบับร่าง (DRAFT) เท่านั้น' },
+      });
+    }
+
+    const parsedClosesAt = closesAt ? new Date(closesAt) : null;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      // Update survey-level fields
+      await tx.survey.update({
+        where: { id },
+        data: {
+          title,
+          description: description ?? null,
+          mode: mode ?? 'IDENTIFIED',
+          targetDepartment: targetDepartment ?? null,
+          closesAt: parsedClosesAt,
+        },
+      });
+
+      // Delete all existing questions (cascades to ChoiceOption and Answer via onDelete: Cascade)
+      await tx.question.deleteMany({ where: { surveyId: id } });
+
+      // Re-insert questions and options with fresh IDs and new orderIndex
+      for (let qIdx = 0; qIdx < questions.length; qIdx++) {
+        const q = questions[qIdx];
+        const createdQuestion = await tx.question.create({
+          data: {
+            surveyId: id,
+            text: q.text,
+            type: q.type,
+            required: q.required ?? true,
+            orderIndex: qIdx,
+          },
+        });
+
+        if (q.type === 'SINGLE_CHOICE' && q.options && q.options.length > 0) {
+          for (let optIdx = 0; optIdx < q.options.length; optIdx++) {
+            await tx.choiceOption.create({
+              data: { questionId: createdQuestion.id, text: q.options[optIdx], orderIndex: optIdx },
+            });
+          }
+        }
+      }
+
+      return tx.survey.findUnique({
+        where: { id },
+        include: {
+          questions: {
+            include: { options: { orderBy: { orderIndex: 'asc' } } },
+            orderBy: { orderIndex: 'asc' },
+          },
+        },
+      });
+    });
+
+    return res.status(200).json({
+      ...updated,
+      isExpired: isSurveyExpired(updated?.closesAt),
+    });
+  } catch (error) {
+    console.error('Failed to update survey:', error);
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'เกิดข้อผิดพลาดในการแก้ไขแบบสอบถาม' },
     });
   }
 });

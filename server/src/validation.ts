@@ -191,6 +191,60 @@ export const createSurveySchema = z.object({
     .max(50, 'แบบสอบถามมีคำถามได้ไม่เกิน 50 ข้อ'),
 });
 
+// F-05: updateSurveySchema — PUT /api/surveys/:id (AC-43–AC-46)
+export const updateSurveySchema = z.object({
+  title: z
+    .string({
+      required_error: 'กรุณากรอกชื่อแบบสอบถาม',
+      invalid_type_error: 'ชื่อแบบสอบถามต้องเป็นตัวอักษร',
+    })
+    .trim()
+    .min(1, 'ชื่อแบบสอบถามต้องมีความยาวอย่างน้อย 1 ตัวอักษร')
+    .max(200, 'ชื่อแบบสอบถามต้องมีความยาวไม่เกิน 200 ตัวอักษร'),
+  description: z
+    .string({ invalid_type_error: 'คำอธิบายต้องเป็นตัวอักษร' })
+    .trim()
+    .max(1000, 'คำอธิบายต้องมีความยาวไม่เกิน 1000 ตัวอักษร')
+    .nullable()
+    .optional(),
+  mode: z
+    .enum(['IDENTIFIED', 'ANONYMOUS'], {
+      invalid_type_error: 'โหมดแบบสอบถามต้องเป็น IDENTIFIED หรือ ANONYMOUS',
+      message: 'โหมดแบบสอบถามต้องเป็น IDENTIFIED หรือ ANONYMOUS',
+    })
+    .optional()
+    .default('IDENTIFIED'),
+  targetDepartment: z.string().trim().max(100).nullable().optional(),
+  closesAt: z
+    .union([z.string(), z.null()], {
+      invalid_type_error: 'วันเวลาปิดรับคำตอบต้องเป็นข้อความ ISO-8601 หรือ null',
+    })
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined || val === null) return;
+      const trimmed = val.trim();
+      if (!trimmed) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'รูปแบบวันเวลาปิดรับคำตอบไม่ถูกต้อง (ต้องเป็น ISO-8601)' });
+        return;
+      }
+      const parsedMs = parseStrictIso8601Timestamp(trimmed);
+      if (parsedMs === null) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'รูปแบบวันเวลาปิดรับคำตอบไม่ถูกต้อง (ต้องเป็น ISO-8601 ที่ถูกต้องตามปฏิทิน)' });
+        return;
+      }
+      if (parsedMs <= Date.now()) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'วันเวลาปิดรับคำตอบต้องเป็นเวลาในอนาคต' });
+      }
+    }),
+  questions: z
+    .array(questionInputSchema, {
+      required_error: 'กรุณาเพิ่มคำถามอย่างน้อย 1 ข้อ',
+      invalid_type_error: 'รายการคำถามต้องเป็น Array',
+    })
+    .min(1, 'แบบสอบถามต้องมีคำถามอย่างน้อย 1 ข้อ')
+    .max(50, 'แบบสอบถามมีคำถามได้ไม่เกิน 50 ข้อ'),
+});
+
 export const submitResponsePayloadSchema = z.object({
   answers: z.array(
     z.object({
