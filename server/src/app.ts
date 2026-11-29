@@ -79,7 +79,7 @@ app.post('/api/auth/login', async (req, res) => {
     return res.status(401).json({
       error: {
         code: 'INVALID_CREDENTIALS',
-        message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกระงับการใช้งาน',
+        message: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
       },
     });
   }

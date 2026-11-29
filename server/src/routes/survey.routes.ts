@@ -96,7 +96,7 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
         where: { ownerId: currentUser.id },
         include: {
           _count: {
-            select: { responses: true },
+            select: { responses: true, questions: true },
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -110,6 +110,7 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
         mode: s.mode,
         createdAt: s.createdAt,
         responseCount: s._count.responses,
+        questionCount: s._count.questions,
       }));
 
       return res.status(200).json(result);
@@ -118,6 +119,9 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
       const surveys = await prisma.survey.findMany({
         where: { status: { in: ['PUBLISHED', 'CLOSED'] } },
         include: {
+          _count: {
+            select: { questions: true },
+          },
           participations: {
             where: { userId: currentUser.id },
           },
@@ -140,6 +144,7 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
           status: s.status,
           mode: s.mode,
           createdAt: s.createdAt,
+          questionCount: s._count.questions,
           answered: hasParticipated,
           responseId,
         };
@@ -206,7 +211,24 @@ surveyRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
           },
         });
       }
-      return res.status(200).json(survey);
+
+      // Annotate respondent participation & own responseId (DEF-P-02 / Issue #51, preserves AC-36)
+      const [participation, ownResponse] = await Promise.all([
+        prisma.surveyParticipation.findFirst({
+          where: { surveyId: survey.id, userId: currentUser.id },
+          select: { id: true },
+        }),
+        prisma.response.findFirst({
+          where: { surveyId: survey.id, respondentId: currentUser.id },
+          select: { id: true },
+        }),
+      ]);
+
+      return res.status(200).json({
+        ...survey,
+        answered: Boolean(participation || ownResponse),
+        responseId: ownResponse ? ownResponse.id : null,
+      });
     }
   } catch (error) {
     console.error('Failed to get survey details:', error);
