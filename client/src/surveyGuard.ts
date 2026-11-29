@@ -3,11 +3,13 @@ export interface TakeSurveyGuardInput {
   mode?: string;
   answered?: boolean;
   responseId?: string | null;
+  closesAt?: string | null;
+  isExpired?: boolean;
 }
 
 export interface TakeSurveyLockState {
   locked: boolean;
-  reason: 'ALREADY_SUBMITTED' | 'CLOSED' | null;
+  reason: 'ALREADY_SUBMITTED' | 'CLOSED' | 'EXPIRED' | null;
   title: string | null;
   description: string | null;
   responseId: string | null;
@@ -37,6 +39,20 @@ export function getTakeSurveyLockState(survey: TakeSurveyGuardInput | null | und
       reason: 'CLOSED',
       title: 'แบบสอบถามนี้ปิดรับคำตอบแล้ว',
       description: 'เจ้าของแบบสอบถามได้ปิดรับคำตอบแล้ว จึงไม่สามารถส่งคำตอบเพิ่มเติมได้',
+      responseId: null,
+    };
+  }
+
+  const parsedClosesAt = survey.closesAt ? Date.parse(survey.closesAt) : Number.NaN;
+  const expired =
+    survey.isExpired === true || (!Number.isNaN(parsedClosesAt) && Date.now() >= parsedClosesAt);
+
+  if (expired) {
+    return {
+      locked: true,
+      reason: 'EXPIRED',
+      title: 'แบบสอบถามนี้หมดเวลารับคำตอบแล้ว',
+      description: 'แบบสอบถามนี้เลยกำหนดเวลาปิดรับคำตอบแล้ว จึงไม่สามารถส่งคำตอบเพิ่มเติมได้',
       responseId: null,
     };
   }

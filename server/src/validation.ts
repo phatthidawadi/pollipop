@@ -81,6 +81,16 @@ export const questionInputSchema = z
     }
   });
 
+export function isSurveyExpired(
+  closesAt: Date | string | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!closesAt) return false;
+  const closesAtMs = closesAt instanceof Date ? closesAt.getTime() : Date.parse(closesAt);
+  if (Number.isNaN(closesAtMs)) return false;
+  return nowMs >= closesAtMs;
+}
+
 export const createSurveySchema = z.object({
   title: z
     .string({
@@ -105,6 +115,36 @@ export const createSurveySchema = z.object({
     })
     .optional()
     .default('IDENTIFIED'),
+  closesAt: z
+    .union([z.string(), z.null()], {
+      invalid_type_error: 'วันเวลาปิดรับคำตอบต้องเป็นข้อความ ISO-8601 หรือ null',
+    })
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined || val === null) return;
+      const trimmed = val.trim();
+      if (!trimmed) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'รูปแบบวันเวลาปิดรับคำตอบไม่ถูกต้อง (ต้องเป็น ISO-8601)',
+        });
+        return;
+      }
+      const parsedMs = Date.parse(trimmed);
+      if (Number.isNaN(parsedMs)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'รูปแบบวันเวลาปิดรับคำตอบไม่ถูกต้อง (ต้องเป็น ISO-8601)',
+        });
+        return;
+      }
+      if (parsedMs <= Date.now()) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'วันเวลาปิดรับคำตอบต้องเป็นเวลาในอนาคต',
+        });
+      }
+    }),
   questions: z
     .array(questionInputSchema, {
       required_error: 'กรุณาเพิ่มคำถามอย่างน้อย 1 ข้อ',

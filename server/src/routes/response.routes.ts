@@ -5,6 +5,7 @@ import {
   submitResponsePayloadSchema,
   validateAnswersAgainstQuestions,
   formatZodError,
+  isSurveyExpired,
 } from '../validation';
 
 export const responseRouter = Router();
@@ -48,7 +49,17 @@ export async function submitSurveyResponseHandler(req: Request, res: Response) {
       });
     }
 
-    // 3. Single-submission check: prevent duplicate participation (BR-01 / AC-21 / TEST-21)
+    // 3. Survey deadline passed (now >= closesAt) -> 409 Conflict (SURVEY_EXPIRED) (AC-41 / TEST-43)
+    if (isSurveyExpired(survey.closesAt)) {
+      return res.status(409).json({
+        error: {
+          code: 'SURVEY_EXPIRED',
+          message: 'แบบสอบถามนี้หมดเวลารับคำตอบแล้ว',
+        },
+      });
+    }
+
+    // 4. Single-submission check: prevent duplicate participation (BR-01 / AC-21 / TEST-21)
     const existingParticipation = await prisma.surveyParticipation.findUnique({
       where: {
         surveyId_userId: {
