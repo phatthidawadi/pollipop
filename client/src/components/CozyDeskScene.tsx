@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { UserProfile } from '../AuthContext';
 import { useLanguage } from '../i18n';
 import { useTheme } from '../ThemeContext';
+import {
+  formatRemainingHoursMinutes,
+  get24hReminderSurveys,
+  getCalendarSurveyPins,
+} from '../cozySurveyHelpers';
 import {
   CoffeeMugProp,
   GamepadProp,
@@ -90,8 +95,19 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
   savedCard,
   onOpenBoard,
 }) => {
+  const navigate = useNavigate();
   const { theme, toggleTheme, curtainClosed, toggleCurtain, setRoomStyle } = useTheme();
   const { lang, t, localizeSampleText } = useLanguage();
+
+  const urgentReminders = useMemo(
+    () => get24hReminderSurveys(surveys, user?.department ?? null),
+    [surveys, user?.department]
+  );
+
+  const calendarPinDateKeys = useMemo(
+    () => new Set(getCalendarSurveyPins(surveys, user?.department ?? null).map((p) => p.dateKey)),
+    [surveys, user?.department]
+  );
 
   const [isZooming, setIsZooming] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -183,6 +199,47 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
       aria-label="Pollipop Personal Pastel Desk"
       data-testid="cozy-desk-scene"
     >
+      {urgentReminders.length > 0 && (
+        <div
+          data-testid="in-app-24h-reminder"
+          role="status"
+          style={{
+            margin: '0 auto 0.75rem',
+            maxWidth: '960px',
+            padding: '0.65rem 1rem',
+            borderRadius: '14px',
+            background: 'linear-gradient(135deg, #fff5d6 0%, #ffe6ef 100%)',
+            border: '1px solid #f4a6c7',
+            color: '#5a2d42',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
+            boxShadow: '0 4px 12px rgba(217, 102, 154, 0.14)',
+          }}
+        >
+          <span>
+            {lang === 'th'
+              ? `⚠️ แบบสอบถาม "${urgentReminders[0].title}" จะปิดรับคำตอบใน ${formatRemainingHoursMinutes(
+                  urgentReminders[0].remainingMs,
+                  'th'
+                )} — ตอบได้เลย`
+              : `⚠️ "${urgentReminders[0].title}" closes in ${formatRemainingHoursMinutes(
+                  urgentReminders[0].remainingMs,
+                  'en'
+                )} — answer now`}
+          </span>
+          <Link
+            to={`/surveys/${urgentReminders[0].id}`}
+            className="btn btn-primary"
+            style={{ fontSize: '0.82rem', padding: '0.32rem 0.85rem' }}
+            data-testid={`reminder-cta-${urgentReminders[0].id}`}
+          >
+            {lang === 'th' ? 'ตอบเลย →' : 'Answer now →'}
+          </Link>
+        </div>
+      )}
       {/* =================================================================
           DESKTOP: UNIFIED PROPORTIONAL 1200x760 ILLUSTRATED ROOM STAGE
          ================================================================= */}
@@ -536,7 +593,9 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
                   day != null
                     ? `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
                     : '';
-                const hasAct = dateKey ? hasCalendarActivity(calendarConfig, dateKey) : false;
+                const hasAct = dateKey
+                  ? hasCalendarActivity(calendarConfig, dateKey) || calendarPinDateKeys.has(dateKey)
+                  : false;
                 return (
                   <span
                     key={idx}
@@ -903,6 +962,11 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
         <DeskCalendarModal
           user={user}
           config={calendarConfig}
+          surveys={surveys}
+          onOpenSurvey={(surveyId) => {
+            setCalendarOpen(false);
+            navigate(`/surveys/${surveyId}`);
+          }}
           onSave={(next) => setCalendarConfig(next)}
           onOpenPlannerForDate={(dateKey) => {
             setCalendarOpen(false);

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../i18n';
+import { filterNoticeBoardSurveys } from '../cozySurveyHelpers';
 import {
   PuffyBowCharm,
   PuffyHeartCharm,
@@ -17,6 +18,9 @@ export interface BoardSurveyItem {
   description: string | null;
   mode: string;
   status: string;
+  targetDepartment?: string | null;
+  closesAt?: string | null;
+  isExpired?: boolean;
   questionCount: number;
   answered: boolean;
   responseId: string | null;
@@ -95,15 +99,21 @@ export const NoticeBoard: React.FC<{
   surveys: BoardSurveyItem[];
   loading: boolean;
   error: string | null;
-}> = ({ surveys, loading, error }) => {
+  userDepartment?: string | null;
+}> = ({ surveys, loading, error, userDepartment = null }) => {
   const { lang, t, localizeSampleText } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryId>('all');
   const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
   const [selectedSurvey, setSelectedSurvey] = useState<BoardSurveyItem | null>(null);
 
+  const eligibleSurveys = useMemo(
+    () => filterNoticeBoardSurveys(surveys, userDepartment),
+    [surveys, userDepartment]
+  );
+
   const filteredSurveys = useMemo(() => {
-    return surveys.filter((s) => {
+    return eligibleSurveys.filter((s) => {
       const catId = detectCategoryId(s.title, s.description);
       if (categoryFilter !== 'all' && catId !== categoryFilter) return false;
       if (searchQuery.trim()) {
@@ -121,7 +131,7 @@ export const NoticeBoard: React.FC<{
       }
       return true;
     });
-  }, [surveys, categoryFilter, searchQuery, localizeSampleText]);
+  }, [eligibleSurveys, categoryFilter, searchQuery, localizeSampleText]);
 
   const getCategoryLabel = (cat: Exclude<CategoryId, 'all'>) => {
     switch (cat) {

@@ -2,6 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { UserProfile } from '../AuthContext';
 import { useLanguage } from '../i18n';
 import {
+  CalendarSurveyPin,
+  CozySurveyInput,
+  getCalendarSurveyPins,
+} from '../cozySurveyHelpers';
+import {
   PuffyBowCharm,
   PuffyLollipopCharm,
   PuffyPuddingCharm,
@@ -229,10 +234,12 @@ export const DeskCalendarMini: React.FC<{
 export const DeskCalendarModal: React.FC<{
   user: UserProfile | null;
   config: DeskCalendarConfig;
+  surveys?: CozySurveyInput[];
+  onOpenSurvey?: (surveyId: string) => void;
   onSave: (next: DeskCalendarConfig) => void;
   onOpenPlannerForDate?: (dateKey: string) => void;
   onClose: () => void;
-}> = ({ user, config, onSave, onOpenPlannerForDate, onClose }) => {
+}> = ({ user, config, surveys = [], onOpenSurvey, onSave, onOpenPlannerForDate, onClose }) => {
   const { lang, t } = useLanguage();
   const today = useMemo(() => new Date(), []);
   const [viewYear, setViewYear] = useState(today.getFullYear());
@@ -242,6 +249,19 @@ export const DeskCalendarModal: React.FC<{
   );
   const [draft, setDraft] = useState<DeskCalendarConfig>(config);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  const surveyPinsByDate = useMemo(() => {
+    const map = new Map<string, CalendarSurveyPin[]>();
+    const pins = getCalendarSurveyPins(surveys, user?.department ?? null);
+    for (const pin of pins) {
+      const existing = map.get(pin.dateKey) || [];
+      existing.push(pin);
+      map.set(pin.dateKey, existing);
+    }
+    return map;
+  }, [surveys, user?.department]);
+
+  const selectedDatePins = surveyPinsByDate.get(selectedKey) || [];
 
   const theme = CALENDAR_THEMES[draft.theme] || CALENDAR_THEMES.strawberry;
   const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
@@ -350,7 +370,9 @@ export const DeskCalendarModal: React.FC<{
                 const key = toDateKey(viewYear, viewMonth, day);
                 const isToday = key === todayKey;
                 const isSelected = key === selectedKey;
-                const hasActivity = hasCalendarActivity(draft, key);
+                const pinsOnDay = surveyPinsByDate.get(key) || [];
+                const hasActivePin = pinsOnDay.some((p) => p.pinTone === 'active');
+                const hasActivity = hasCalendarActivity(draft, key) || pinsOnDay.length > 0;
                 return (
                   <button
                     key={key}
@@ -359,9 +381,21 @@ export const DeskCalendarModal: React.FC<{
                       isSelected ? 'is-selected' : ''
                     } ${hasActivity ? 'has-note' : ''}`}
                     onClick={() => setSelectedKey(key)}
+                    data-testid={`cal-day-${key}`}
                   >
                     <span>{day}</span>
-                    {hasActivity && (
+                    {pinsOnDay.length > 0 && (
+                      <i
+                        className="cal-heart-dot"
+                        style={{ color: hasActivePin ? '#d9669a' : '#9ca3af' }}
+                        title={pinsOnDay.map((p) => p.title).join(', ')}
+                        data-testid={`cal-pin-${key}`}
+                        aria-hidden="true"
+                      >
+                        ●
+                      </i>
+                    )}
+                    {pinsOnDay.length === 0 && hasActivity && (
                       <i className="cal-heart-dot" aria-hidden="true">
                         ♥
                       </i>
@@ -389,6 +423,45 @@ export const DeskCalendarModal: React.FC<{
                   </button>
                 )}
               </div>
+              {selectedDatePins.length > 0 && (
+                <div
+                  data-testid="calendar-survey-pins"
+                  style={{
+                    marginTop: '0.5rem',
+                    marginBottom: '0.5rem',
+                    padding: '0.5rem 0.65rem',
+                    borderRadius: '10px',
+                    background: 'rgba(244, 166, 199, 0.14)',
+                    border: '1px solid rgba(217, 102, 154, 0.25)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.78rem' }}>
+                    {lang === 'th' ? 'กำหนดปิดรับแบบสอบถาม' : 'Survey Deadlines'}
+                  </strong>
+                  {selectedDatePins.map((pin) => (
+                    <button
+                      key={pin.surveyId}
+                      type="button"
+                      className="cal-open-planner-link"
+                      style={{ textAlign: 'left', justifyContent: 'space-between', display: 'flex', width: '100%' }}
+                      onClick={() => onOpenSurvey?.(pin.surveyId)}
+                      data-testid={`cal-survey-link-${pin.surveyId}`}
+                    >
+                      <span>{pin.title}</span>
+                      <span>
+                        {pin.answered
+                          ? lang === 'th' ? '✓ ตอบแล้ว' : '✓ Answered'
+                          : pin.isExpired
+                          ? lang === 'th' ? 'หมดเขต' : 'Expired'
+                          : lang === 'th' ? 'เปิดรับ →' : 'Open →'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Linked Planner Tasks for Selected Date */}
               {draft.tasks.filter((item) => item.date === selectedKey).length > 0 && (
