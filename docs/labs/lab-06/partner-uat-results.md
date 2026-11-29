@@ -39,7 +39,7 @@
 
 > **Pair Participation:** Both members of Team `No Mercy` actively executed live UAT cases and exploratory checks against `lab5-final`:
 > - **`@phatthidawadi`** executed manual browser UAT for **`UAT-05`**, **`UAT-01`**, **`UAT-02`**, and browser exploratory checks (`EXP-P1`–`EXP-P3`) on `2026-11-29 13:00–13:20 GMT+7` (capturing DevTools & UI screenshots).
-> - **`@lmaybelgracel`** executed **`UAT-03`** and **`UAT-04`** continuing directly from `@phatthidawadi`'s 12-record baseline (`15:20 GMT+7`), captured Chromium UI defect screenshots (`EV-02`–`EV-06`), and performed deep API/security/source audits (`EXP-01`–`EXP-15`).
+> - **`@lmaybelgracel`** executed **`UAT-03`** and **`UAT-04`** continuing directly from `@phatthidawadi`'s 12-record baseline (`15:20 GMT+7`), captured Chromium UI defect screenshots (`EV-02`–`EV-06`), and performed deep API/security/source audits (`EXP-01`–`EXP-14`).
 
 | Case ID | Category | Tester (Team `No Mercy`) | Date / Time (GMT+7) | Tested Version | Synthetic Inputs | Actual Result (Observed) | Status | Evidence ID |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: | :---: |
@@ -51,7 +51,7 @@
 
 ---
 
-## 3. Exploratory, Security & UI Audit Beyond Supplied Cases (`EXP-P1`–`EXP-P3`, `EXP-01`–`EXP-15`)
+## 3. Exploratory, Security & UI Audit Beyond Supplied Cases (`EXP-P1`–`EXP-P3`, `EXP-01`–`EXP-14`)
 
 | Check ID | Tester | Action / Input | Observed Result | Verdict |
 | :--- | :--- | :--- | :--- | :---: |
@@ -203,3 +203,20 @@ All defects below are **defects against specified Sprint 1 behavior/contracts** 
   - All 5 supplied Sprint 1 UAT flows (`UAT-01`–`UAT-05`) covering satang-precision arithmetic (`8 -> 11 -> 12 -> 13` records), boundary validation messages, cross-user isolation, Administrator denial of financial data, and DB persistence passed their core scenarios.
   - However, **2 Major (release-blocking) defects** were confirmed live on `lab5-final`: **`DEF-01`** (unsigned cookie bypasses HMAC signature verification) and **`DEF-02`** (`/transactions/new` form fails to reset values and validation errors across submissions/Cancel, risking duplicate entries when Delete is out of scope).
   - **Path to Acceptance:** Once Team `Pocket48` fixes `DEF-01` and `DEF-02` with automated RED/GREEN regression tests, redeploys, and notifies Team `No Mercy` of the new commit/revision, we will execute Independent Retest (`Issue #47`) and record final acceptance (`Accepted` if `DEF-03`–`DEF-06` are also resolved, or `Accepted with minor limitations` if any Minor defects are explicitly documented as known limitations).
+
+---
+
+## 6. Evidence Index (`EV-01` – `EV-08`)
+
+All evidence items below were captured directly against the frozen partner deployment (`lab5-final` / `298cfa78e0e5aebf730f63c71131702608871695` / Cloud Run revision `s90606c10-00008-c2z`) with zero real credentials exposed:
+
+| Evidence ID | Linked Case / Defect | Action Tested | Expected vs. Actual Result | Time (`GMT+7`) | Tested Commit / Revision | File / Log Summary |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`EV-01`** | Pre-flight (`S-01`) | `GET /api/health` & `GET /api/ready` | **Expected:** `200 OK` matching frozen commit `298cfa7` & `db: "connected"`.<br>**Actual:** Both `200 OK`, `commit: "298cfa78e0e5aebf730f63c71131702608871695"`, `database: "connected"`. | `2026-11-29 04:16` & `15:20` | `298cfa7` / `s90606c10-00008-c2z` | Inline JSON log in Section 1 |
+| **`EV-02`** | `UAT-05` | Invalid login (`user1` wrong password & `unknown.uat` email) on `/login` | **Expected:** Both return `401` with identical generic message.<br>**Actual:** Both returned `401` and displayed `"Invalid email or password"`. | `2026-11-29 04:27` & `13:00` | `298cfa7` / `s90606c10-00008-c2z` | [`evidence/05-uat05-invalid-login.png`](./evidence/05-uat05-invalid-login.png) |
+| **`EV-03`** | `UAT-01` | Signed-in `user1` `/transactions` KPI cards & newest-first ledger | **Expected:** Exact satang totals & newest-first ordering.<br>**Actual:** KPI cards & ledger rows matched exact satang math (`8 -> 11 -> 12 -> 13` records). | `2026-11-29 04:26` & `13:05` | `298cfa7` / `s90606c10-00008-c2z` | [`evidence/01-uat01-user1-transactions.png`](./evidence/01-uat01-user1-transactions.png) |
+| **`EV-04`** | `UAT-02`, `EXP-07`, `DEF-02` (`#90`) | Trigger validation error (`-50`) on `/transactions/new` → click **Cancel** → reopen `/transactions/new` | **Expected:** Clean reset form (`EXPENSE`, empty fields, no errors).<br>**Actual:** Stale `Income`, `-50`, note, and red error banner remained visible. | `2026-11-29 04:26` | `298cfa7` / `s90606c10-00008-c2z` | [`evidence/02-def02-stale-form-after-cancel.png`](./evidence/02-def02-stale-form-after-cancel.png) |
+| **`EV-05`** | `UAT-03` | `Tester Admin` (`admin@pocket48.local`) navigates to `/transactions` | **Expected:** Denied (`403`) with zero user financial data disclosed.<br>**Actual:** Rendered `403 Access Denied` page (`GET/POST /api/transactions` returned `403 FORBIDDEN`). | `2026-11-29 04:27` & `15:20` | `298cfa7` / `s90606c10-00008-c2z` | [`evidence/04-uat03-admin-403-transactions.png`](./evidence/04-uat03-admin-403-transactions.png) |
+| **`EV-06`** | `UAT-04`, `EXP-10`, `DEF-04` (`#92`) | `Tester Admin` inspects Category Type field on `/admin/categories` | **Expected:** Single Category Type selector.<br>**Actual:** Both `.type-toggle-bar` (`Expense`/`Income`) and visible native `<select id="category-type">` (`338x51px`) rendered together. | `2026-11-29 04:27` | `298cfa7` / `s90606c10-00008-c2z` | [`evidence/03-def04-admin-duplicate-type-control.png`](./evidence/03-def04-admin-duplicate-type-control.png) |
+| **`EV-07`** | `EXP-08`, `EXP-11`–`EXP-14`, `DEF-01` (`#89`), `DEF-05` (`#93`), `DEF-06` (`#94`) | Live HTTP security & API contract probes on Cloud Run | **Expected:** `401` on unsigned cookie; JSON error on malformed JSON / unknown API / unsupported method; matching `clearCookie` attributes & `Cache-Control: no-store`.<br>**Actual:** Unsigned `Cookie: pocket48_session=<uuid>` returned `200 OK` (`user1@pocket48.local`); malformed JSON / `GET /api/nonexistent` / `DELETE /api/transactions/:id` returned `text/html`; logout `Set-Cookie` omitted `HttpOnly; Secure; SameSite=Lax`; `Cache-Control` was `null` & `X-Powered-By: Express` exposed. | `2026-11-29 04:23` & `15:20` | `298cfa7` / `s90606c10-00008-c2z` | Live HTTP probe log (`run_pocket48_uat.js` & `run_uat03_04_and_deep_audit.js`) |
+| **`EV-08`** | `EXP-09`, `DEF-03` (`#91`) | Inspect Net Balance formatting in live production SPA bundle `/assets/index-DBXr0BJJ.js` | **Expected:** Negative Net Balance formatted as `-฿100.00`.<br>**Actual:** Production bundle renders `[Me.isPositive?"+":"","฿",Me.netBalance]`, producing `฿-100.00`. | `2026-11-29 04:24` | `298cfa7` / `s90606c10-00008-c2z` | Live SPA bundle `/assets/index-DBXr0BJJ.js` & `TransactionsPage.tsx` |
