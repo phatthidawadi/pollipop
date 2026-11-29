@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { requireAuth, requireRole, setNoStoreHeaders } from '../auth';
-import { createSurveySchema, formatZodError } from '../validation';
+import { createSurveySchema, formatZodError, isSurveyExpired } from '../validation';
 import { submitSurveyResponseHandler } from './response.routes';
 import { calculateSurveySummary } from '../summary';
 
@@ -22,8 +22,9 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
     });
   }
 
-  const { title, description, mode, questions } = parsed.data;
+  const { title, description, mode, closesAt, questions } = parsed.data;
   const ownerId = req.user!.id;
+  const parsedClosesAt = closesAt ? new Date(closesAt) : null;
 
   try {
     const survey = await prisma.$transaction(async (tx) => {
@@ -33,6 +34,7 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
           description: description || null,
           mode: mode || 'IDENTIFIED',
           status: 'DRAFT',
+          closesAt: parsedClosesAt,
           ownerId,
         },
       });
@@ -73,7 +75,10 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
       });
     });
 
-    return res.status(201).json(survey);
+    return res.status(201).json({
+      ...survey,
+      isExpired: isSurveyExpired(survey?.closesAt),
+    });
   } catch (error) {
     console.error('Failed to create survey:', error);
     return res.status(500).json({
@@ -108,6 +113,8 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
         description: s.description,
         status: s.status,
         mode: s.mode,
+        closesAt: s.closesAt,
+        isExpired: isSurveyExpired(s.closesAt),
         createdAt: s.createdAt,
         responseCount: s._count.responses,
         questionCount: s._count.questions,
@@ -143,6 +150,8 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
           description: s.description,
           status: s.status,
           mode: s.mode,
+          closesAt: s.closesAt,
+          isExpired: isSurveyExpired(s.closesAt),
           createdAt: s.createdAt,
           questionCount: s._count.questions,
           answered: hasParticipated,
@@ -200,7 +209,10 @@ surveyRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
           },
         });
       }
-      return res.status(200).json(survey);
+      return res.status(200).json({
+        ...survey,
+        isExpired: isSurveyExpired(survey.closesAt),
+      });
     } else {
       // RESPONDENT: Hide DRAFT surveys (BR-07 / AC-19)
       if (survey.status === 'DRAFT') {
@@ -226,6 +238,7 @@ surveyRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
 
       return res.status(200).json({
         ...survey,
+        isExpired: isSurveyExpired(survey.closesAt),
         answered: Boolean(participation || ownResponse),
         responseId: ownResponse ? ownResponse.id : null,
       });
@@ -279,6 +292,15 @@ surveyRouter.post('/:id/publish', requireAuth, requireRole('OWNER'), async (req:
       });
     }
 
+    if (isSurveyExpired(survey.closesAt)) {
+      return res.status(409).json({
+        error: {
+          code: 'SURVEY_DEADLINE_PASSED',
+          message: 'ไม่สามารถเผยแพร่แบบสอบถามที่เลยกำหนดเวลาปิดรับคำตอบแล้วได้',
+        },
+      });
+    }
+
     const updated = await prisma.survey.update({
       where: { id },
       data: {
@@ -293,7 +315,10 @@ surveyRouter.post('/:id/publish', requireAuth, requireRole('OWNER'), async (req:
       },
     });
 
-    return res.status(200).json(updated);
+    return res.status(200).json({
+      ...updated,
+      isExpired: isSurveyExpired(updated.closesAt),
+    });
   } catch (error) {
     console.error('Failed to publish survey:', error);
     return res.status(500).json({
@@ -357,7 +382,10 @@ surveyRouter.post('/:id/close', requireAuth, requireRole('OWNER'), async (req: R
       },
     });
 
-    return res.status(200).json(updated);
+    return res.status(200).json({
+      ...updated,
+      isExpired: isSurveyExpired(updated.closesAt),
+    });
   } catch (error) {
     console.error('Failed to close survey:', error);
     return res.status(500).json({

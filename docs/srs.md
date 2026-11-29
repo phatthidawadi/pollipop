@@ -5,7 +5,7 @@
 **Team Members:**  
 - **Student 1 (Lead Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Co-Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.0 (Production-Ready Baseline for Deliverable 1 & Lab 5 Cloud Deployment)  
+**Document Version:** 1.1 (Updated for Lab 7 Sprint 1 Maintenance — `CR-01: closesAt` Automatic Deadline Enforcement)  
 
 ---
 
@@ -41,15 +41,15 @@ The system enforces strict role-based access control (RBAC) across two distinct 
 
 * **Sprint 1: Core Vertical Slice & Cloud-Ready Baseline (Deliverable 1 & Lab 5)**
   * **Authentication & RBAC:** Database-backed session authentication (`pollipop_sid` HTTP-only, SameSite=Lax cookie) with `bcrypt` password hashing, role enforcement (`OWNER` vs `RESPONDENT`), and Back-button cache invalidation (`Cache-Control: no-store` + `pageshow` handler).
-  * **Survey Lifecycle:** Creation of `IDENTIFIED` mode surveys supporting `SINGLE_CHOICE` (2–10 choices) and `RATING` (integer scale 1–5) questions with `required` flags; state progression from `DRAFT` to `PUBLISHED` and manual `CLOSED`; immutability guarantee once published.
+  * **Survey Lifecycle:** Creation of `IDENTIFIED` and `ANONYMOUS` surveys supporting `SINGLE_CHOICE` (2–10 choices) and `RATING` (integer scale 1–5) questions with `required` flags; state progression from `DRAFT` to `PUBLISHED` and manual `CLOSED`; optional automatic deadline enforcement via `closesAt` (`v1.1` / Lab 7 `CR-01`, exact boundary `now >= closesAt`); immutability guarantee once published.
   * **Respondent Participation:** Listing of published surveys with `answered` status and `responseId`; validated response submission under an atomic database transaction; database-enforced duplicate prevention (`(surveyId, userId)` unique constraint); inspection of own submitted answers.
   * **Aggregate Analytics:** Server-side aggregate summary calculation for survey owners (total response count, option distribution counts and percentages, mean rating calculated to 2 decimal places with rating distributions).
   * **Cloud & Operations Baseline:** System health check (`GET /api/health`) and database readiness probe (`GET /api/ready`), fully idempotent database seeding (`prisma.user.upsert`), and Dockerization for GCP Cloud Run and Cloud SQL.
 
-* **Sprint 2: Core Expansion — Anonymous Mode, Department Eligibility & New Types (Deliverable 2)**
-  * **True Anonymity (`ANONYMOUS`):** Clean architectural separation of participation tracking (`SurveyParticipation`) from answers (`Response` where `respondentId = null`).
+* **Sprint 2: Core Expansion — Department Eligibility & New Question Types (Deliverable 2)**
+  * **True Anonymity (`ANONYMOUS`):** Clean architectural separation of participation tracking (`SurveyParticipation`) from answers (`Response` where `respondentId = null`) with expanded Sprint 2 UI enhancements.
   * **Extended Question Types:** Multi-select questions (`MULTIPLE_CHOICE`) and open-ended feedback (`SHORT_TEXT`).
-  * **Department Eligibility & Scheduled Expiration:** Survey restriction by student department (`department` attribute) and automatic survey closure based on `closesAt` timestamps.
+  * **Department Eligibility:** Survey restriction by student department (`department` attribute).
 
 * **Sprint 3: Analytics Export, Hardening & Final Release (Deliverable 3 & Labs 6–7)**
   * **CSV Data Export:** Exporting aggregate summaries and raw response datasets while honoring anonymity rules.
@@ -70,15 +70,15 @@ The system enforces strict role-based access control (RBAC) across two distinct 
 | **FR-01** | **User Login & Session Creation:** The system shall authenticate users via email and password (`POST /api/auth/login`), verify credentials against `bcrypt` password hashes, create a database-backed session, and return a secure HTTP-only cookie (`pollipop_sid`). | Sprint 1 |
 | **FR-02** | **Current User Retrieval & Logout:** The system shall return the authenticated user's profile (`GET /api/auth/me`) and allow session termination (`POST /api/auth/logout`), deleting the session from the database, clearing the cookie, and preventing cached browser back-navigation. | Sprint 1 |
 | **FR-03** | **Health & Readiness Probes:** The system shall provide `GET /api/health` returning `200 { "status": "ok", "service": "Pollipop API", "timestamp": "..." }` and `GET /api/ready` executing `SELECT 1` on the database returning `200 { "status": "ready", "db": "connected" }` or `503 { "status": "not_ready" }`. | Sprint 1 |
-| **FR-04** | **Create Draft Survey:** An `OWNER` can create a new survey (`POST /api/surveys`) specifying title, description, mode (`IDENTIFIED` in Sprint 1), and at least one question. Initial state is set to `DRAFT`. | Sprint 1 |
+| **FR-04** | **Create Draft Survey:** An `OWNER` can create a new survey (`POST /api/surveys`) specifying title, description, mode (`IDENTIFIED` or `ANONYMOUS`), optional future ISO-8601 `closesAt` deadline (`null` = manual close only; past/malformed $\rightarrow$ `400 VALIDATION_ERROR`), and at least one question. Initial state is set to `DRAFT`. | Sprint 1 (v1.1) |
 | **FR-05** | **Sprint 1 Question Types Support:** The survey creation API shall accept `SINGLE_CHOICE` (2–10 options) and `RATING` (integer scale 1–5) questions with configurable `required: boolean` flags. | Sprint 1 |
-| **FR-06** | **Publish Survey:** An `OWNER` can transition their own survey from `DRAFT` to `PUBLISHED` (`POST /api/surveys/:id/publish`), making it active for respondents. | Sprint 1 |
-| **FR-07** | **List Surveys by Role:** The system shall list surveys according to user role (`GET /api/surveys`): `OWNER` sees only their own surveys; `RESPONDENT` sees only `PUBLISHED` surveys along with `answered: boolean` and `responseId: string | null`. | Sprint 1 |
-| **FR-08** | **Submit Validated Response:** A `RESPONDENT` can submit answers (`POST /api/surveys/:id/responses`). The system validates all answers and records participation and responses atomically in a single database transaction. | Sprint 1 |
+| **FR-06** | **Publish Survey:** An `OWNER` can transition their own survey from `DRAFT` to `PUBLISHED` (`POST /api/surveys/:id/publish`), making it active for respondents. If `closesAt !== null && now >= closesAt`, publication is rejected with `409 Conflict` (`SURVEY_DEADLINE_PASSED`). | Sprint 1 (v1.1) |
+| **FR-07** | **List Surveys by Role:** The system shall list surveys according to user role (`GET /api/surveys`): `OWNER` sees only their own surveys; `RESPONDENT` sees `PUBLISHED`/`CLOSED` surveys along with `questionCount`, `closesAt`, `isExpired`, `answered: boolean`, and `responseId: string | null`. | Sprint 1 (v1.1) |
+| **FR-08** | **Submit Validated Response:** A `RESPONDENT` can submit answers (`POST /api/surveys/:id/responses`). The system validates status, automatic deadline (`now >= closesAt` $\rightarrow$ `409 SURVEY_EXPIRED`), and all answers, recording participation and responses atomically in a single database transaction. | Sprint 1 (v1.1) |
 | **FR-09** | **View Own Submitted Response:** In `IDENTIFIED` mode, a `RESPONDENT` can retrieve their submitted response details (`GET /api/responses/:id`). | Sprint 1 |
 | **FR-10** | **View Survey Aggregate Summary:** The survey `OWNER` can retrieve server-computed statistical summaries (`GET /api/surveys/:id/summary`) including total respondents, choice counts/percentages, and rating mean/distribution. | Sprint 1 |
 | **FR-11** | **Edit Draft Survey:** An `OWNER` can modify titles, descriptions, and questions of a survey only while it remains in `DRAFT` status. | Sprint 2 |
-| **FR-12** | **Close Survey & Expiration:** An `OWNER` can manually transition a survey from `PUBLISHED` to `CLOSED` (`POST /api/surveys/:id/close`) or configure scheduled expiration (`closesAt`). | Sprint 1 / 2 |
+| **FR-12** | **Close Survey & Automatic Expiration (`closesAt`):** An `OWNER` can manually transition a survey from `PUBLISHED` to `CLOSED` (`POST /api/surveys/:id/close`) or configure an optional `closesAt` deadline enforced automatically at `now >= closesAt` (`409 SURVEY_DEADLINE_PASSED` on publish, `409 SURVEY_EXPIRED` on submission). | Sprint 1 (v1.1) |
 | **FR-13** | **Anonymous Survey Mode:** The system shall support `ANONYMOUS` surveys where participation is logged to prevent duplicates, but `respondentId` in the `Response` table is strictly set to `null`. | Sprint 2 |
 | **FR-14** | **Department Eligibility Control:** An `OWNER` can restrict survey access so that only `RESPONDENT` users matching the configured `department` can submit responses. | Sprint 2 |
 | **FR-15** | **Extended Question Types:** Support for `MULTIPLE_CHOICE` and `SHORT_TEXT` question formats with aggregate summary calculations. | Sprint 2 |
@@ -91,8 +91,8 @@ The system enforces strict role-based access control (RBAC) across two distinct 
 | ID | Business Rule Description | Enforced Layer | Target Sprint |
 | :--- | :--- | :---: | :---: |
 | **BR-01** | **Single Submission per Respondent:** A respondent may submit answers to a survey exactly once. Duplicate attempts shall be rejected with `409 Conflict` (`ALREADY_SUBMITTED`). Enforced in application logic and backed by database unique constraint `(surveyId, userId)` on `SurveyParticipation`. | Application & DB | Sprint 1 |
-| **BR-02** | **Responses Allowed Only on Published Surveys:** Submitting responses to a survey in `DRAFT` status shall return `404 Not Found` (masking existence). Submitting responses to a `CLOSED` survey shall return `409 Conflict` (`SURVEY_NOT_OPEN`). | Application | Sprint 1 |
-| **BR-03** | **One-Way Survey Lifecycle State Machine:** Survey states progress strictly forward: `DRAFT` $\rightarrow$ `PUBLISHED` $\rightarrow$ `CLOSED`. Any backward transition shall be rejected with `409 Conflict` (`INVALID_STATE_TRANSITION`). A survey must contain at least 1 question to be published. | Application | Sprint 1 |
+| **BR-02** | **Responses Allowed Only on Published & Unexpired Surveys:** Submitting responses to a survey in `DRAFT` status shall return `404 Not Found` (masking existence). Submitting responses to a manually `CLOSED` survey shall return `409 Conflict` (`SURVEY_NOT_OPEN`). Submitting responses to a `PUBLISHED` survey with `closesAt !== null && now >= closesAt` (exact boundary `>=`) shall return `409 Conflict` (`SURVEY_EXPIRED`) with zero database writes. | Application | Sprint 1 (v1.1) |
+| **BR-03** | **One-Way Survey Lifecycle State Machine & Deadline Guard:** Survey states progress strictly forward: `DRAFT` $\rightarrow$ `PUBLISHED` $\rightarrow$ `CLOSED`. Any backward transition shall be rejected with `409 Conflict` (`INVALID_STATE_TRANSITION`). A survey must contain at least 1 question and must not have a passed `closesAt` deadline (`now >= closesAt` $\rightarrow$ `409 SURVEY_DEADLINE_PASSED`) to be published. | Application | Sprint 1 (v1.1) |
 | **BR-04** | **Survey Ownership Isolation:** An `OWNER` can only view, edit, publish, close, or inspect summaries of surveys where `ownerId === currentUser.id`. Unauthorized access to another owner's survey shall return `403 Forbidden` (`FORBIDDEN`). | Application | Sprint 1 |
 | **BR-05** | **Role Segregation:** `RESPONDENT` accounts are forbidden from creating, publishing, or inspecting survey summaries (`403 Forbidden`). `OWNER` accounts are forbidden from submitting survey responses (`403 Forbidden`). | Application | Sprint 1 |
 | **BR-06** | **Cross-Response Privacy Restriction:** A `RESPONDENT` can only view their own submitted response (`respondentId === currentUser.id`). Attempting to view another user's response shall return `403 Forbidden` (`FORBIDDEN`). | Application | Sprint 1 |
