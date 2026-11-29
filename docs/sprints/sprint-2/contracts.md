@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.0 (Contracts-before-code baseline — authored **before** Sprint 2 implementation begins)
+**Document Version:** 1.1 (Updated per `@phatthidawadi` PR #74 review — still before Sprint 2 implementation)
 
 ---
 
@@ -13,6 +13,7 @@
 | Version | Date | Author | Summary of Changes & Justification |
 | :---: | :---: | :--- | :--- |
 | **v1.0** | 2026-11-29 | Team (Student 1 & 2) | Initial Sprint 2 scope: `F-05` Edit Draft Survey (PUT only; DELETE excluded — `FR-11` specifies modify only), `F-06` True Anonymous Flow + Cozy UI real-data wiring + 24h In-App Reminder, `F-07` Department Eligibility & Extended Question Types (`MULTIPLE_CHOICE` via `Answer.selectedOptionIds String[]` + `SHORT_TEXT` via `Answer.textValue`). AC numbering continues from Sprint 1 `AC-42` / `TEST-44`. |
+| **v1.1** | 2026-11-29 | `@lmaybelgracel` (reviewed by `@phatthidawadi`) | Addressed PR #74 peer review: (1) `F-05` edit form/API explicitly supports all 4 question types and normalizes `targetDepartment: ""` / `"ALL"` to `null`; (2) `F-06` `NoticeBoard` preserves Sprint 1 continuity (`FR-09`, `AC-18`, Lab 6 `#51`) by keeping `answered === true` surveys (including `CLOSED`/`isExpired`) visible for **"View My Submission"**; (3) `F-07` specifies `MULTIPLE_CHOICE` deduplication & invalid-option rejection, optional `SHORT_TEXT` whitespace handling, and uniform `{ text }[]` `shortTextAnswers` DTO in summary. |
 
 > **Note — CR-01 already delivered:** `FR-12` (`closesAt` automated deadline enforcement) was promoted to Sprint 1 in Lab 7 Change Request `CR-01` (`Issue #59`). It is **not** re-implemented in Sprint 2; it is a dependency already in production on `main @ ab640f5`.
 
@@ -29,7 +30,7 @@
 #### UI Specification
 * Route `/owner/surveys/:id/edit` (`OWNER` only):
   * Pre-fills form with current survey `title`, `description`, `mode` (`IDENTIFIED`/`ANONYMOUS`), `targetDepartment` (optional — added under `F-07` wiring), optional `closesAt` datetime picker, and ordered list of questions.
-  * Supports reordering questions via drag-handle (or up/down arrows), editing question `text`, toggling `required`, and editing/adding/removing `ChoiceOption` items for `SINGLE_CHOICE` questions.
+  * Supports reordering questions via drag-handle (or up/down arrows), editing question `text`, toggling `required`, switching among all 4 supported question types (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `RATING`, `SHORT_TEXT`), and editing/adding/removing `ChoiceOption` items for `SINGLE_CHOICE` and `MULTIPLE_CHOICE` questions.
   * On save success: navigates back to `/owner/surveys` with toast "Survey updated successfully".
   * Disabled (grayed-out) if survey `status !== "DRAFT"` with notice "Only draft surveys can be edited."
 * Route `/owner/surveys`: **Edit** button appears on each `DRAFT` row; hidden for `PUBLISHED`/`CLOSED`.
@@ -61,7 +62,7 @@
       ]
     }
     ```
-  * **Behavior:** Within a single `prisma.$transaction()`: update `Survey` fields, delete all existing `Question` and `ChoiceOption` records for this survey, and re-insert questions and options from the request body with fresh `cuid()` IDs. This guarantees `orderIndex` consistency.
+  * **Behavior:** Within a single `prisma.$transaction()`: normalize `targetDepartment` (`""` or `"ALL"`, case-insensitive, $\rightarrow$ `null`), update `Survey` fields, delete all existing `Question` and `ChoiceOption` records for this survey, and re-insert questions (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `RATING`, `SHORT_TEXT`) and options (`ChoiceOption` for `SINGLE_CHOICE` and `MULTIPLE_CHOICE`) from the request body with fresh `cuid()` IDs. This guarantees `orderIndex` consistency.
   * **`closesAt` Validation:** Same rule as `POST /api/surveys` (`AC-39`, Sprint 1 `v1.1`): when non-null, must be a valid ISO-8601 timestamp strictly in the future; otherwise `400 VALIDATION_ERROR`.
   * **Failure Responses:**
     * `401 Unauthorized` — no active session.
@@ -94,12 +95,11 @@
 #### UI Specification
 
 **A. `NoticeBoard.tsx` — Live Survey Listings (RESPONDENT view)**
-* Fetches `GET /api/surveys` on mount (RESPONDENT session). Renders only surveys satisfying all of:
-  * `status === "PUBLISHED"` (not `DRAFT`, not `CLOSED`)
-  * `targetDepartment === null` OR `targetDepartment === currentUser.department` (eligibility — see `F-07`)
-  * `isExpired !== true` OR display with "Closed" badge if showing completed items
-* Shows `answered` badge ("Completed" vs "Pending"), `closesAt` countdown, `mode === "ANONYMOUS"` indicator.
-* Draft surveys: **never rendered** on the board.
+* Fetches `GET /api/surveys` on mount (RESPONDENT session). Renders surveys that pass department eligibility (`targetDepartment === null` OR `targetDepartment === currentUser.department`) and match **either**:
+  * `status === "PUBLISHED"` (active or expired), **OR**
+  * `answered === true` (including `CLOSED` or `isExpired` surveys, preserving Sprint 1 continuity per `FR-09`, `AC-18`, and Lab 6 `#51` so respondents can still click **"View My Submission"** $\rightarrow$ `/responses/:responseId` on `IDENTIFIED` surveys).
+* Shows `answered` badge ("Completed" vs "Pending"), `closesAt` countdown / "Closed" badge, and `mode === "ANONYMOUS"` indicator.
+* `DRAFT` surveys and department-ineligible surveys: **never rendered** on the board.
 
 **B. `DeskCalendar.tsx` — Live Survey Deadline Pins**
 * For each survey in `GET /api/surveys` where `closesAt !== null` and eligibility passes, renders a pin/dot on the calendar cell matching `closesAt` date (local timezone conversion from ISO-8601 UTC).
@@ -159,12 +159,12 @@
 * **`GET /api/surveys/:id` (eligibility guard):** If survey `targetDepartment !== null AND targetDepartment !== currentUser.department` → `403 DEPARTMENT_INELIGIBLE`.
 * **`POST /api/surveys/:id/responses` (extended answer validation):**
   * Validation order additions (after existing checks in `AC-26`, Sprint 1):
-    * `MULTIPLE_CHOICE`: `selectedOptionIds` must be a non-empty array of valid `ChoiceOption.id` values belonging to that question; if `required: true` and array empty → `400 VALIDATION_ERROR`.
-    * `SHORT_TEXT`: `textValue` must be non-null non-empty string (after trim) if `required: true`; max 1,000 chars; `selectedOptionIds` must be absent or empty.
-  * **Storage:** Insert one `Answer` row per question; `MULTIPLE_CHOICE` answers store `selectedOptionIds` array; `optionId` and `ratingValue` remain `null`.
+    * `MULTIPLE_CHOICE`: `selectedOptionIds` must contain only valid `ChoiceOption.id` values belonging to that exact question (any unknown or cross-question `optionId` $\rightarrow$ `400 VALIDATION_ERROR`). Duplicate identical `optionId` entries in the array (e.g. `["opt-1", "opt-1"]`) are deduplicated before storage so one respondent cannot double-count an option. If `required: true` and deduplicated array is empty $\rightarrow$ `400 VALIDATION_ERROR`; if `required: false` and empty $\rightarrow$ skip storing `Answer` row (per `AC-26`).
+    * `SHORT_TEXT`: trimmed `textValue` max 1,000 chars (`400 VALIDATION_ERROR` if longer). If `required: true` and `textValue` is null or empty/whitespace-only after trim $\rightarrow$ `400 VALIDATION_ERROR`. If `required: false` and null or empty/whitespace-only (`""` / `"   "`) $\rightarrow$ treat as unanswered (skip storing `Answer` row, per `AC-26`). `selectedOptionIds` must be absent or empty.
+  * **Storage:** Insert one `Answer` row per answered question; `MULTIPLE_CHOICE` answers store deduplicated `selectedOptionIds` array; `optionId` and `ratingValue` remain `null`.
 * **`GET /api/surveys/:id/summary` (extended aggregation):**
   * `MULTIPLE_CHOICE`: for each option, count rows in `Answer` where `selectedOptionIds @> ARRAY[optionId]`; compute `percentage = count / totalResponses * 100`.
-  * `SHORT_TEXT`: return array of `{ text: string }` objects; if `mode === "ANONYMOUS"` omit any user-identifying fields.
+  * `SHORT_TEXT`: return `shortTextAnswers` as `{ text: string }[]` uniformly across both `IDENTIFIED` and `ANONYMOUS` modes (summary omits respondent PII in all modes; full respondent attribution for `IDENTIFIED` surveys is provided by `GET /api/surveys/:id/export?type=raw` in `F-08`).
 * **Failure Responses (new):**
   * `403 DEPARTMENT_INELIGIBLE` — authenticated user's department does not match `survey.targetDepartment`.
 

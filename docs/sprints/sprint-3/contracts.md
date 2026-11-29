@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.0 (Contracts-before-code baseline — authored **before** Sprint 3 implementation begins)
+**Document Version:** 1.1 (Updated per `@phatthidawadi` PR #74 review — still before implementation)
 
 ---
 
@@ -13,6 +13,7 @@
 | Version | Date | Author | Summary of Changes & Justification |
 | :---: | :---: | :--- | :--- |
 | **v1.0** | 2026-11-29 | Team (Student 1 & 2) | Initial Sprint 3 scope: `F-08` CSV Export (implement one meaningful workflow slice in Deliverable 2), `F-09` Edge-Case Hardening, Accessibility & Full Regression (contracted now; remaining work targeted 13 December). AC numbering continues from Sprint 2 `AC-56` / `TEST-58`. |
+| **v1.1** | 2026-11-29 | `@lmaybelgracel` (reviewed by `@phatthidawadi`) | Addressed PR #74 peer review: (1) Added RFC-4180 CSV quoting & double-quote escaping rules to `F-08`; (2) Clarified scope separation between `F-06` (Sprint 2 Cozy UI integration + real-data wiring + 24h reminder) and `F-09a` (Sprint 3 WCAG contrast audit & keyboard navigation polish, target 7 Dec 2026). |
 
 ---
 
@@ -69,7 +70,9 @@
   ```
   > `RespondentId`, `RespondentEmail`, `RespondentName` columns are **replaced** with a single `"Anonymous #N"` label. `ResponseId` is retained (it is not PII). Row ordering is randomized to prevent re-identification by submission order.
 
-  **CSV Injection Guard:** Any cell value beginning with `=`, `+`, `-`, or `@` is prefixed with a single quote `'` before writing (e.g., `=CMD` → `'=CMD`).
+  **CSV Injection Guard & RFC-4180 Quoting:**
+  * **Formula Injection Guard:** Any cell value beginning with `=`, `+`, `-`, or `@` is prefixed with a single quote `'` before writing (e.g., `=CMD` → `'=CMD`).
+  * **RFC-4180 Quoting:** Any cell value containing `,`, `"`, `\r`, or `\n` (common in `SHORT_TEXT` answers) MUST be enclosed in double quotes `"..."`, with any internal `"` escaped as `""` (applied after formula-injection prefixing).
 
   **Failure Responses:**
   * `401 Unauthorized` — no active session.
@@ -97,8 +100,8 @@
 
 #### Sub-features & ACs (Contracted, Not Yet Implemented)
 
-**F-09a: Cozy UI Integration & WCAG Accessibility**
-* Merge `codex/cozy-ui-preview` into `sprint-2-staging` after Sprint 2 feature contracts pass.
+**F-09a: WCAG Contrast Audit & Keyboard Navigation Polish (on Cozy UI)**
+* **Dependency note:** Cozy UI integration (`codex/cozy-ui-preview` → `sprint-2-staging`, live `NoticeBoard` & `DeskCalendar`, and 24h in-app reminder) is delivered in **`F-06` (Sprint 2)**. `F-09a` covers post-integration accessibility polish only.
 * Ensure all interactive elements (buttons, links, form controls) have accessible labels (`aria-label` or visible text with sufficient contrast ≥ 4.5:1 WCAG AA).
 * Keyboard navigation: all core user journeys (login → submit survey → view submission) completable via keyboard only.
 * **AC-63 / TEST-65 (Planned):** All buttons and links in Cozy UI pass automated contrast check and have accessible labels.
@@ -122,7 +125,7 @@
 | Feature / Defect | Current Status | Remaining Action | Owner | Target Date |
 | :--- | :---: | :--- | :--- | :---: |
 | `F-08` CSV Export | ✅ Contracted & Implemented (Deliverable 2 slice) | Verify on live Cloud Run; add to E2E suite | `@lmaybelgracel` | 29 Nov 2026 |
-| `F-09a` Cozy UI Integration + WCAG | 🔄 Contracted / In Progress (`codex/cozy-ui-preview`) | Merge into sprint-2-staging, run WCAG contrast audit, fix violations | `@phatthidawadi` | 7 Dec 2026 |
+| `F-09a` WCAG Contrast Audit & Keyboard Polish | 📋 Contracted / Planned (Cozy UI integrated in `F-06` Sprint 2) | Run WCAG contrast audit & fix keyboard navigation violations on Cozy UI | `@phatthidawadi` | 7 Dec 2026 |
 | `F-09b` Race Condition / Session Timeout / Network Retry | 📋 Contracted / Not Started | Implement double-submit guard + session expiry redirect + network error UI | `@lmaybelgracel` | 10 Dec 2026 |
 | `F-09c` Full E2E Regression Suite | 📋 Contracted / Not Started | Write and run Playwright/Vitest E2E covering full happy path + key rejections | Both | 13 Dec 2026 |
 | `docs/traceability.md` Update | 🔄 In Progress | Add Sprint 2 & Sprint 3 rows; mark untested ACs as "Planned" | Both | 29 Nov 2026 |
