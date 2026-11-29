@@ -60,7 +60,7 @@ model Question {
   id         String         @id @default(cuid())
   surveyId   String
   text       String
-  type       String         // "SINGLE_CHOICE" | "RATING"
+  type       String         // "SINGLE_CHOICE" | "MULTIPLE_CHOICE" | "RATING" | "SHORT_TEXT"
   required   Boolean        @default(true)
   orderIndex Int            @default(0)
   survey     Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
@@ -110,9 +110,10 @@ model Answer {
   id          String        @id @default(cuid())
   responseId  String
   questionId  String
-  optionId    String?       // Nullable for RATING or unanswered optional question
-  ratingValue Int?          // Nullable for SINGLE_CHOICE or unanswered optional question
-  textValue   String?       // Reserved for SHORT_TEXT in Sprint 2
+  optionId          String?       // Nullable for RATING, MULTIPLE_CHOICE, SHORT_TEXT, or unanswered optional question
+  ratingValue       Int?          // Nullable for SINGLE_CHOICE, MULTIPLE_CHOICE, SHORT_TEXT, or unanswered optional question
+  textValue         String?       // Used for SHORT_TEXT (F-07)
+  selectedOptionIds String[]      @default([]) // Used for MULTIPLE_CHOICE (F-07, Option B: preserves @@unique([responseId, questionId]))
   response    Response      @relation(fields: [responseId], references: [id], onDelete: Cascade)
   question    Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
   option      ChoiceOption? @relation(fields: [optionId], references: [id], onDelete: SetNull)

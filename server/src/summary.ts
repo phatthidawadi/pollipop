@@ -30,7 +30,30 @@ export interface RatingQuestionSummary {
   };
 }
 
-export type QuestionSummary = SingleChoiceQuestionSummary | RatingQuestionSummary;
+export interface MultipleChoiceQuestionSummary {
+  questionId: string;
+  text: string;
+  type: 'MULTIPLE_CHOICE';
+  required: boolean;
+  multiple_select: true;
+  totalAnswered: number;
+  options: ChoiceOptionSummary[];
+}
+
+export interface ShortTextQuestionSummary {
+  questionId: string;
+  text: string;
+  type: 'SHORT_TEXT';
+  required: boolean;
+  totalAnswered: number;
+  shortTextAnswers: { text: string }[];
+}
+
+export type QuestionSummary =
+  | SingleChoiceQuestionSummary
+  | MultipleChoiceQuestionSummary
+  | RatingQuestionSummary
+  | ShortTextQuestionSummary;
 
 export interface SurveySummaryResult {
   surveyId: string;
@@ -59,7 +82,9 @@ export interface QuestionInput {
 export interface AnswerInput {
   questionId: string;
   optionId?: string | null;
+  selectedOptionIds?: string[] | null;
   ratingValue?: number | null;
+  textValue?: string | null;
 }
 
 export interface ResponseInput {
@@ -139,6 +164,55 @@ export function calculateSurveySummary(
         required: q.required,
         totalAnswered,
         options: optionSummaries,
+      };
+    } else if (q.type === 'MULTIPLE_CHOICE') {
+      const validOptionIds = new Set((q.options ?? []).map((o) => o.id));
+      const validAnswers = questionAnswers.filter(
+        (a) =>
+          Array.isArray(a.selectedOptionIds) &&
+          a.selectedOptionIds.some((id) => validOptionIds.has(id))
+      );
+      const totalAnswered = validAnswers.length;
+      const sortedOptions = [...(q.options ?? [])].sort(
+        (a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0)
+      );
+
+      // Denominator = totalResponses per F-07 contracts v1.1 (sum of % may exceed 100%)
+      const optionSummaries: ChoiceOptionSummary[] = sortedOptions.map((opt) => {
+        const count = validAnswers.filter(
+          (a) => Array.isArray(a.selectedOptionIds) && a.selectedOptionIds.includes(opt.id)
+        ).length;
+        const percentage =
+          totalResponses > 0 ? Number(((count / totalResponses) * 100).toFixed(2)) : 0;
+        return {
+          optionId: opt.id,
+          text: opt.text,
+          count,
+          percentage,
+        };
+      });
+
+      return {
+        questionId: q.id,
+        text: q.text,
+        type: 'MULTIPLE_CHOICE',
+        required: q.required,
+        multiple_select: true,
+        totalAnswered,
+        options: optionSummaries,
+      };
+    } else if (q.type === 'SHORT_TEXT') {
+      const validAnswers = questionAnswers.filter(
+        (a) => typeof a.textValue === 'string' && a.textValue.trim().length > 0
+      );
+      return {
+        questionId: q.id,
+        text: q.text,
+        type: 'SHORT_TEXT',
+        required: q.required,
+        totalAnswered: validAnswers.length,
+        // Uniform { text }[] across IDENTIFIED and ANONYMOUS per F-07 contracts v1.1
+        shortTextAnswers: validAnswers.map((a) => ({ text: a.textValue!.trim() })),
       };
     } else {
       // RATING question

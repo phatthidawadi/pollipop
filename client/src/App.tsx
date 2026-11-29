@@ -1483,6 +1483,7 @@ const CreateSurveyPage: React.FC = () => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [mode, setMode] = useState<'IDENTIFIED' | 'ANONYMOUS'>('IDENTIFIED');
+  const [targetDepartment, setTargetDepartment] = useState<string>('');
   const [closesAt, setClosesAt] = useState('');
   const [questions, setQuestions] = useState<DraftQuestionForm[]>([
     {
@@ -1552,12 +1553,13 @@ const CreateSurveyPage: React.FC = () => {
           title,
           description: description || undefined,
           mode,
+          targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
           closesAt: closesAtPayload,
           questions: questions.map((q) => ({
             text: q.text,
             type: q.type,
             required: q.required,
-            options: q.type === 'SINGLE_CHOICE' ? q.options : undefined,
+            options: q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? q.options : undefined,
           })),
         }),
       });
@@ -1629,6 +1631,23 @@ const CreateSurveyPage: React.FC = () => {
           </div>
 
           <div className="form-group">
+            <label htmlFor="survey-target-dept">ภาควิชาเป้าหมาย (Target Department)</label>
+            <select
+              id="survey-target-dept"
+              className="select"
+              value={targetDepartment}
+              onChange={(e) => setTargetDepartment(e.target.value)}
+              data-testid="survey-target-dept-select"
+            >
+              <option value="">All Departments (ทุกภาควิชา)</option>
+              <option value="CPE">CPE</option>
+              <option value="ECE">ECE</option>
+              <option value="ISE">ISE</option>
+              <option value="CRE">CRE</option>
+            </select>
+          </div>
+
+          <div className="form-group">
             <label htmlFor="survey-closes-at">กำหนดวันเวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)</label>
             <input
               id="survey-closes-at"
@@ -1688,13 +1707,15 @@ const CreateSurveyPage: React.FC = () => {
                     value={q.type}
                     onChange={(e) =>
                       updateQuestion(qIdx, {
-                        type: e.target.value as 'SINGLE_CHOICE' | 'RATING',
+                        type: e.target.value as SurveyQuestionType,
                       })
                     }
                     data-testid={`question-type-${qIdx}`}
                   >
                     <option value="SINGLE_CHOICE">ตัวเลือกเดียว (SINGLE_CHOICE 2–10 ตัวเลือก)</option>
+                    <option value="MULTIPLE_CHOICE">หลายตัวเลือก (MULTIPLE_CHOICE 2–10 ตัวเลือก)</option>
                     <option value="RATING">เรตติ้งคะแนน 1–5 (RATING)</option>
+                    <option value="SHORT_TEXT">คำตอบข้อความสั้น (SHORT_TEXT สูงสุด 1,000 ตัวอักษร)</option>
                   </select>
                 </div>
 
@@ -1709,7 +1730,7 @@ const CreateSurveyPage: React.FC = () => {
                 </label>
               </div>
 
-              {q.type === 'SINGLE_CHOICE' && (
+              {(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && (
                 <div style={{ marginTop: '0.75rem' }}>
                   <label style={{ fontWeight: 600, display: 'block', marginBottom: '0.4rem', fontSize: '0.9rem' }}>
                     ตัวเลือกคำตอบ (กำหนดได้ 2–10 ตัวเลือก)
@@ -1942,7 +1963,7 @@ const TakeSurveyPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [answers, setAnswers] = useState<
-    Record<string, { optionId?: string; ratingValue?: number; textValue?: string }>
+    Record<string, { optionId?: string; selectedOptionIds?: string[]; ratingValue?: number; textValue?: string }>
   >({});
   const { t, localizeSampleText } = useLanguage();
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -1967,6 +1988,7 @@ const TakeSurveyPage: React.FC = () => {
       const payloadAnswers = Object.entries(answers).map(([questionId, val]) => ({
         questionId,
         optionId: val.optionId ?? null,
+        selectedOptionIds: val.selectedOptionIds ?? [],
         ratingValue: val.ratingValue ?? null,
         textValue: val.textValue ?? null,
       }));
@@ -2161,6 +2183,61 @@ const TakeSurveyPage: React.FC = () => {
                           </label>
                         );
                       })}
+                    </div>
+                  )}
+
+                  {q.type === 'MULTIPLE_CHOICE' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                      {q.options?.map((opt: any, optIdx: number) => {
+                        const selectedList = currentVal?.selectedOptionIds ?? [];
+                        const isChecked = selectedList.includes(opt.id);
+                        return (
+                          <label
+                            key={opt.id}
+                            className={`choice-option-label ${isChecked ? 'selected' : ''}`}
+                            data-testid={`mc-option-label-${qIdx}-${optIdx}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {
+                                const next = isChecked
+                                  ? selectedList.filter((x) => x !== opt.id)
+                                  : [...selectedList, opt.id];
+                                setAnswers((prev) => ({
+                                  ...prev,
+                                  [q.id]: { selectedOptionIds: next },
+                                }));
+                              }}
+                              data-testid={`checkbox-q${qIdx}-opt${optIdx}`}
+                              style={{ accentColor: '#f43f5e', transform: 'scale(1.15)' }}
+                            />
+                            <span style={{ fontSize: '0.94rem' }}>{opt.text}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {q.type === 'SHORT_TEXT' && (
+                    <div>
+                      <textarea
+                        className="textarea"
+                        rows={3}
+                        maxLength={1000}
+                        value={currentVal?.textValue || ''}
+                        onChange={(e) =>
+                          setAnswers((prev) => ({
+                            ...prev,
+                            [q.id]: { textValue: e.target.value },
+                          }))
+                        }
+                        placeholder="พิมพ์คำตอบของคุณที่นี่ (สูงสุด 1,000 ตัวอักษร)"
+                        data-testid={`short-text-q${qIdx}`}
+                      />
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'right', marginTop: '0.25rem' }}>
+                        {(currentVal?.textValue || '').length} / 1000
+                      </div>
                     </div>
                   )}
 
@@ -2504,8 +2581,16 @@ const SurveySummaryPage: React.FC = () => {
             </span>
           </div>
 
-          {(q.type === 'SINGLE_CHOICE' || q.questionType === 'SINGLE_CHOICE') && (
+          {(q.type === 'SINGLE_CHOICE' ||
+            q.questionType === 'SINGLE_CHOICE' ||
+            q.type === 'MULTIPLE_CHOICE' ||
+            q.questionType === 'MULTIPLE_CHOICE') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {(q.type === 'MULTIPLE_CHOICE' || q.multiple_select) && (
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Select all that apply (ผลรวมเปอร์เซ็นต์อาจเกิน 100%)
+                </div>
+              )}
               {q.options?.map((opt: any) => {
                 const pct = typeof opt.percentage === 'number' ? opt.percentage : 0;
                 return (
@@ -2517,11 +2602,34 @@ const SurveySummaryPage: React.FC = () => {
                       </span>
                     </div>
                     <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${pct}%` }} />
+                      <div className="progress-fill" style={{ width: `${Math.min(100, pct)}%` }} />
                     </div>
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {(q.type === 'SHORT_TEXT' || q.questionType === 'SHORT_TEXT') && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }} data-testid={`short-text-summary-${qIdx}`}>
+              {!q.shortTextAnswers || q.shortTextAnswers.length === 0 ? (
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>ยังไม่มีคำตอบข้อความ</div>
+              ) : (
+                q.shortTextAnswers.map((item: { text: string }, aIdx: number) => (
+                  <div
+                    key={aIdx}
+                    style={{
+                      background: '#f8fafc',
+                      padding: '0.65rem 0.9rem',
+                      borderRadius: 'var(--radius-md)',
+                      fontSize: '0.92rem',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {item.text}
+                  </div>
+                ))
+              )}
             </div>
           )}
 
