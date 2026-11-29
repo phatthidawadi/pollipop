@@ -17,7 +17,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **Part A Merged (Spec & Review)** | `c21b6a0` | `2026-11-29 18:44` | Merge PR `#63` (`CR-01` impact analysis, SRS/SDS/Contracts/Traceability `v1.1`, CI `lab-7-staging`) after peer review by `@lmaybelgracel` | CI `test-and-docker`: `SUCCESS` |
 | **Commit 1 (RED)** | `0188881` | `2026-11-29 18:48` | `test(lab7): add RED automated tests for CR-01 closesAt deadline enforcement (#60)` (`server/tests/lab7-closes-at.test.ts`) | **RED (`EV-B01`):** `4 failed / 0 passed / 0 skipped` on untouched pre-change code |
-| **Commit 2 (GREEN)** | `4127ca3` | `2026-11-29 18:51` | `feat(lab7): implement CR-01 closesAt deadline enforcement and UI guards (GREEN #60)` (6 files, `+244/-10`) | **GREEN (`EV-B02`–`EV-B05`):** `45/45` server tests, `9/9` client tests, `0` build errors |
+| **Commit 2 (GREEN)** | `4127ca3` | `2026-11-29 18:51` | `feat(lab7): implement CR-01 closesAt deadline enforcement and UI guards (GREEN #60)` | **GREEN (`EV-B02`–`EV-B05`):** `45/45` server tests, `9/9` client tests, `0` build errors; GitHub Actions PostgreSQL 16 CI `#46259476294` `SUCCESS` |
+| **Review Follow-Up** | *(PR `#64` head)* | `2026-11-29 19:05` | Strict ISO-8601 + calendar rollover validation (`parseStrictIso8601Timestamp`) & expanded `TEST-41` invalid-date assertions per `@phatthidawadi` peer review | **GREEN:** `45/45` server tests, `9/9` client tests, `0` build errors |
 
 ---
 
@@ -28,14 +29,14 @@
 - **Timestamp:** `2026-11-29 18:48:26 +07:00`
 - **Test File & IDs:** `server/tests/lab7-closes-at.test.ts` (`TEST-41`, `TEST-42`, `TEST-43`, `TEST-44` covering `AC-39`–`AC-42`)
 - **Exact Command:**
-  ```powershell
-  $env:DATABASE_URL="file:./dev.db"; npm --prefix server test -- tests/lab7-closes-at.test.ts
+  ```bash
+  DATABASE_URL="postgresql://pollipop:<password>@localhost:5432/pollipop_test?schema=public" npm --prefix server test -- tests/lab7-closes-at.test.ts
   ```
 - **Deterministic Setup & Boundary Strategy:** Uses `prisma.survey.update` and `vi.spyOn(Date, 'now').mockReturnValue(exactMs)` to test the exact millisecond boundary (`now === closesAt`) and past deadlines (`now > closesAt`) deterministically without flaky `setTimeout` sleeps.
 - **Counts:** `1 failed suite` | `0 passed`, `4 failed`, `0 skipped` (zero compile errors; all 4 failures are genuine behavioral assertions proving old Sprint 1 code ignored `closesAt` and lacked `isExpired`).
 
 ```text
- RUN  v3.2.7 C:/Users/lmayb/OneDrive/Desktop/pollipop/server
+ RUN  v3.2.7 <repo>/server
 
  ❯ tests/lab7-closes-at.test.ts (4 tests | 4 failed) 550ms
    × TEST-41 (AC-39): POST /api/surveys validates and persists optional future ISO-8601 closesAt ...
@@ -54,17 +55,17 @@
 
 ---
 
-## 3. Bounded Implementation Summary (`4127ca3`, `+244 / -10` across 6 files)
+## 3. Bounded Implementation Summary (`+281 / -10` across 6 implementation/client-test files since RED commit `0188881`)
 
 No database schema or migration changes were needed (`Survey.closesAt DateTime?` already exists in `server/prisma/schema.prisma` line 45).
 
 | Module | Change Summary | Linked AC / STS |
 | :--- | :--- | :--- |
-| `server/src/validation.ts` (`+40/-0`) | Added shared `isSurveyExpired(closesAt, nowMs)` helper (`nowMs >= closesAtMs`) and optional `closesAt` Zod validation on `createSurveySchema` (rejects malformed strings, empty strings, non-string/non-null values, and timestamps `<= Date.now()` with `400 VALIDATION_ERROR`, `field: "closesAt"`). | `AC-39`, `TEST-41` |
-| `server/src/routes/survey.routes.ts` (`+37/-3`) | Persisted `closesAt` on `POST /api/surveys`; added `409 SURVEY_DEADLINE_PASSED` guard on `POST /api/surveys/:id/publish` when `isSurveyExpired(survey.closesAt)`; standardized all 5 survey DTO endpoints (`POST /`, `GET /`, `GET /:id`, `POST /:id/publish`, `POST /:id/close`) to return `closesAt` and computed `isExpired: boolean`. | `AC-39`, `AC-40`, `AC-42`, `TEST-41`, `TEST-42`, `TEST-44` |
+| `server/src/validation.ts` (`+77/-0`) | Added strict ISO-8601 timestamp & calendar-rollover validator `parseStrictIso8601Timestamp` (rejects non-ISO formats like `"2027/12/31"`, `"December 31, 2099"`, and invalid rollover dates like `"2027-02-30T10:00:00Z"`), shared `isSurveyExpired(closesAt, nowMs)` helper (`nowMs >= closesAtMs`), and optional `closesAt` Zod validation on `createSurveySchema` (`<= Date.now()` → `400 VALIDATION_ERROR`, `field: "closesAt"`). | `AC-39`, `TEST-41` |
+| `server/src/routes/survey.routes.ts` (`+34/-6`) | Persisted `closesAt` on `POST /api/surveys`; added `409 SURVEY_DEADLINE_PASSED` guard on `POST /api/surveys/:id/publish` when `isSurveyExpired(survey.closesAt)`; standardized all 5 survey DTO endpoints (`POST /`, `GET /`, `GET /:id`, `POST /:id/publish`, `POST /:id/close`) to return `closesAt` and computed `isExpired: boolean`. | `AC-39`, `AC-40`, `AC-42`, `TEST-41`, `TEST-42`, `TEST-44` |
 | `server/src/routes/response.routes.ts` (`+12/-1`) | Inserted Step 3 deadline enforcement after `404 DRAFT` and `409 CLOSED` checks (and before `SurveyParticipation` lookup / `$transaction`): returns `409 SURVEY_EXPIRED` (`"แบบสอบถามนี้หมดเวลารับคำตอบแล้ว"`) with `0` DB writes when `isSurveyExpired(survey.closesAt)`. | `AC-41`, `TEST-43` |
 | `client/src/surveyGuard.ts` (`+17/-1`) | Extended `getTakeSurveyLockState` with `closesAt` / `isExpired` and `reason: 'EXPIRED'` evaluated strictly after `ALREADY_SUBMITTED` and `CLOSED` to preserve Lab 6 `#51` and `AC-36` anonymous behavior. | `AC-42`, `TEST-44` |
-| `client/src/App.tsx` (`+77/-1`) | Added optional `datetime-local` deadline picker (`data-testid="survey-closes-at-input"`) on `CreateSurveyPage`, deadline/expired badges on `OwnerDashboardPage`, `RespondentSurveyListPage`, and `TakeSurveyPage`. | `AC-39`, `AC-42`, `TEST-44` |
+| `client/src/App.tsx` (`+76/-2`) | Added optional `datetime-local` deadline picker (`data-testid="survey-closes-at-input"`) on `CreateSurveyPage`, deadline/expired badges on `OwnerDashboardPage`, `RespondentSurveyListPage`, and `TakeSurveyPage`. | `AC-39`, `AC-42`, `TEST-44` |
 | `client/src/App.test.ts` (`+65/-0`) | Added `TEST-44-UI` unit tests verifying `EXPIRED` lock state, `ALREADY_SUBMITTED` (both `IDENTIFIED` and `ANONYMOUS` `responseId: null`) priority, `CLOSED` priority, and active/null unlocked state. | `AC-42`, `TEST-44` |
 
 ---
@@ -73,8 +74,8 @@ No database schema or migration changes were needed (`Survey.closesAt DateTime?`
 
 ### 4.1 Targeted Lab 7 Changed-Behavior Suite (`EV-B02`)
 
-- **Evidence ID:** `EV-B02` | **Tested Commit:** `4127ca3` | **Timestamp:** `2026-11-29 18:50:46 +07:00`
-- **Command:** `$env:DATABASE_URL="file:./dev.db"; npm --prefix server test -- tests/lab7-closes-at.test.ts`
+- **Evidence ID:** `EV-B02` | **Tested Commit:** `4127ca3` (re-verified after strict ISO-8601 follow-up) | **Timestamp:** `2026-11-29 19:04:39 +07:00`
+- **Command:** `DATABASE_URL="postgresql://pollipop:<password>@localhost:5432/pollipop_test?schema=public" npm --prefix server test -- tests/lab7-closes-at.test.ts`
 - **Result:** `1 passed suite` | **`4 passed, 0 failed, 0 skipped`** (`1.28s`)
 
 ```text
@@ -85,11 +86,12 @@ No database schema or migration changes were needed (`Survey.closesAt DateTime?`
    Duration  1.28s
 ```
 
-### 4.2 Full Server Regression Suite (`EV-B03`)
+### 4.2 Full Server Regression Suite & GitHub Actions PostgreSQL 16 CI (`EV-B03`)
 
-- **Evidence ID:** `EV-B03` | **Tested Commit:** `4127ca3` | **Timestamp:** `2026-11-29 18:51:13 +07:00`
-- **Command:** `$env:DATABASE_URL="file:./dev.db"; npm --prefix server test`
-- **Result:** **`7 passed suites` | `45 passed, 0 failed, 0 skipped`** (`7.51s`) — zero existing tests weakened, modified, or skipped.
+- **Evidence ID:** `EV-B03` | **Timestamp:** `2026-11-29 19:04:39 +07:00`
+- **Command:** `DATABASE_URL="postgresql://pollipop:<password>@localhost:5432/pollipop_test?schema=public" npm --prefix server test`
+- **Result:** **`7 passed suites` | `45 passed, 0 failed, 0 skipped`** (`7.31s`) — zero existing tests weakened, modified, or skipped.
+- **GitHub Actions PostgreSQL 16 CI Verification:** Workflow `CI (Tests & Docker)` (`test-and-docker`, Run `#46259476294` / Check Run `#141335605115` on `PR #64` against PostgreSQL 16 service container) completed **`SUCCESS`** (migrating Prisma schema, seeding, running all 45 server integration tests, 9 client unit tests, production builds, and Docker image build).
 
 | Test Suite File | Test IDs Covered | Passed / Failed / Skipped | Why Relevant to Regression Protection |
 | :--- | :--- | :---: | :--- |

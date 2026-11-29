@@ -95,19 +95,26 @@ describe('Lab 7 Part B: CR-01 closesAt Automatic Deadline Enforcement (AC-39..AC
     expect(omittedRes.body.closesAt).toBeNull();
     expect(omittedRes.body.isExpired).toBe(false);
 
-    // (c) Malformed closesAt -> 400 VALIDATION_ERROR (field: "closesAt")
-    const malformedRes = await request(app)
-      .post('/api/surveys')
-      .set('Cookie', ownerCookie)
-      .send({
-        title: '[TEST-41] Malformed Deadline Survey',
-        mode: 'IDENTIFIED',
-        closesAt: 'not-a-date',
-        questions: [baseQuestion],
-      });
-    expect(malformedRes.status).toBe(400);
-    expect(malformedRes.body.error.code).toBe('VALIDATION_ERROR');
-    expect(malformedRes.body.error.details.some((d: any) => d.field === 'closesAt')).toBe(true);
+    // (c) Malformed, non-ISO, and invalid calendar rollover dates -> 400 VALIDATION_ERROR (field: "closesAt")
+    for (const invalidClosesAt of [
+      'not-a-date',
+      '2027/12/31',
+      'December 31, 2099',
+      '2027-02-30T10:00:00Z',
+    ]) {
+      const malformedRes = await request(app)
+        .post('/api/surveys')
+        .set('Cookie', ownerCookie)
+        .send({
+          title: '[TEST-41] Malformed Deadline Survey',
+          mode: 'IDENTIFIED',
+          closesAt: invalidClosesAt,
+          questions: [baseQuestion],
+        });
+      expect(malformedRes.status).toBe(400);
+      expect(malformedRes.body.error.code).toBe('VALIDATION_ERROR');
+      expect(malformedRes.body.error.details.some((d: any) => d.field === 'closesAt')).toBe(true);
+    }
 
     // (d) Past timestamp -> 400 VALIDATION_ERROR (field: "closesAt")
     const pastIso = new Date(Date.now() - 60 * 1000).toISOString();
