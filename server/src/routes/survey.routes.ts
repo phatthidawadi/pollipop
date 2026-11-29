@@ -51,7 +51,7 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
           },
         });
 
-        if (q.type === 'SINGLE_CHOICE' && q.options && q.options.length > 0) {
+        if ((q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && q.options && q.options.length > 0) {
           for (let optIdx = 0; optIdx < q.options.length; optIdx++) {
             await tx.choiceOption.create({
               data: {
@@ -319,7 +319,7 @@ surveyRouter.put('/:id', requireAuth, requireRole('OWNER'), async (req: Request,
           },
         });
 
-        if (q.type === 'SINGLE_CHOICE' && q.options && q.options.length > 0) {
+        if ((q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && q.options && q.options.length > 0) {
           for (let optIdx = 0; optIdx < q.options.length; optIdx++) {
             await tx.choiceOption.create({
               data: { questionId: createdQuestion.id, text: q.options[optIdx], orderIndex: optIdx },

@@ -39,10 +39,10 @@ export const questionInputSchema = z
       .trim()
       .min(1, 'ข้อความคำถามต้องไม่ว่างเปล่า')
       .max(500, 'ข้อความคำถามต้องมีความยาวไม่เกิน 500 ตัวอักษร'),
-    type: z.enum(['SINGLE_CHOICE', 'RATING'], {
+    type: z.enum(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'RATING', 'SHORT_TEXT'], {
       required_error: 'กรุณาระบุประเภทคำถาม',
-      invalid_type_error: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE หรือ RATING เท่านั้น',
-      message: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE หรือ RATING เท่านั้น',
+      invalid_type_error: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE, MULTIPLE_CHOICE, RATING หรือ SHORT_TEXT เท่านั้น',
+      message: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE, MULTIPLE_CHOICE, RATING หรือ SHORT_TEXT เท่านั้น',
     }),
     required: z
       .boolean({
@@ -64,18 +64,18 @@ export const questionInputSchema = z
       .optional(),
   })
   .superRefine((q, ctx) => {
-    if (q.type === 'SINGLE_CHOICE') {
+    if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
       if (!q.options || q.options.length < 2) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['options'],
-          message: 'คำถามแบบตัวเลือกเดียวต้องมีตัวเลือกอย่างน้อย 2 ตัวเลือก',
+          message: 'คำถามแบบตัวเลือกต้องมีตัวเลือกอย่างน้อย 2 ตัวเลือก',
         });
       } else if (q.options.length > 10) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['options'],
-          message: 'คำถามแบบตัวเลือกเดียวมีตัวเลือกได้ไม่เกิน 10 ตัวเลือก',
+          message: 'คำถามแบบตัวเลือกมีตัวเลือกได้ไม่เกิน 10 ตัวเลือก',
         });
       }
     }

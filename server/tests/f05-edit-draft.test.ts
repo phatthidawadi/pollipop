@@ -223,4 +223,28 @@ describe('Feature F-05: Draft Survey Editing â€” PUT /api/surveys/:id (TEST-45â€
 
     expect(putRes.status).toBe(401);
   });
+
+  // F-05 v1.1: PUT supports all 4 question types (including MULTIPLE_CHOICE and SHORT_TEXT)
+  it('TEST-45d / AC-43: PUT supports MULTIPLE_CHOICE (with options) and SHORT_TEXT question types', async () => {
+    const putRes = await request(app)
+      .put(`/api/surveys/${draftSurveyId}`)
+      .set('Cookie', owner1Cookie)
+      .send({
+        title: 'All Four Types Survey',
+        description: 'Supports F-07 question types in draft editor',
+        mode: 'ANONYMOUS',
+        questions: [
+          { text: 'Pick one', type: 'SINGLE_CHOICE', required: true, options: ['A', 'B'] },
+          { text: 'Pick many', type: 'MULTIPLE_CHOICE', required: true, options: ['X', 'Y', 'Z'] },
+          { text: 'Rate 1-5', type: 'RATING', required: false },
+          { text: 'Any comment?', type: 'SHORT_TEXT', required: false },
+        ],
+      });
+
+    expect(putRes.status).toBe(200);
+    expect(putRes.body.questions).toHaveLength(4);
+    expect(putRes.body.questions[1].type).toBe('MULTIPLE_CHOICE');
+    expect(putRes.body.questions[1].options).toHaveLength(3);
+    expect(putRes.body.questions[3].type).toBe('SHORT_TEXT');
+  });
 });

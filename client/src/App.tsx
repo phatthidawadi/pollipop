@@ -10,7 +10,7 @@ import {
 } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { apiRequest, ApiErrorShape } from './api';
-import { getTakeSurveyLockState } from './surveyGuard';
+import { getTakeSurveyLockState, getEditSurveyLockState } from './surveyGuard';
 import { formatRemainingHoursMinutes, get24hReminderSurveys } from './cozySurveyHelpers';
 import { useTheme } from './ThemeContext';
 import { useLanguage } from './i18n';
@@ -1110,9 +1110,11 @@ const OwnerDashboardPage: React.FC = () => {
 // ---------------------------------------------------------------------------
 // Create Survey Page
 // ---------------------------------------------------------------------------
+type SurveyQuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'RATING' | 'SHORT_TEXT';
+
 interface DraftQuestionForm {
   text: string;
-  type: 'SINGLE_CHOICE' | 'RATING';
+  type: SurveyQuestionType;
   required: boolean;
   options: string[];
 }
@@ -1136,7 +1138,7 @@ interface EditSurveyDetailDto {
   questions: {
     id: string;
     text: string;
-    type: 'SINGLE_CHOICE' | 'RATING';
+    type: SurveyQuestionType;
     required: boolean;
     orderIndex: number;
     options: { id: string; text: string; orderIndex: number }[];
@@ -1172,7 +1174,10 @@ const EditSurveyPage: React.FC = () => {
             text: q.text,
             type: q.type,
             required: q.required,
-            options: q.type === 'SINGLE_CHOICE' ? q.options.map((o) => o.text) : [],
+            options:
+              q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE'
+                ? q.options.map((o) => o.text)
+                : [],
           }))
         );
       })
@@ -1201,7 +1206,10 @@ const EditSurveyPage: React.FC = () => {
   const updateQuestion = (idx: number, patch: Partial<DraftQuestionForm>) => {
     const copy = [...questions];
     copy[idx] = { ...copy[idx], ...patch };
-    if (patch.type === 'SINGLE_CHOICE' && copy[idx].options.length < 2) {
+    if (
+      (patch.type === 'SINGLE_CHOICE' || patch.type === 'MULTIPLE_CHOICE') &&
+      copy[idx].options.length < 2
+    ) {
       copy[idx].options = ['', ''];
     }
     setQuestions(copy);
@@ -1252,7 +1260,7 @@ const EditSurveyPage: React.FC = () => {
             text: q.text,
             type: q.type,
             required: q.required,
-            ...(q.type === 'SINGLE_CHOICE' ? { options: q.options } : {}),
+            ...(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? { options: q.options } : {}),
           })),
         }),
       });
@@ -1277,6 +1285,8 @@ const EditSurveyPage: React.FC = () => {
     );
   }
 
+  const editLock = getEditSurveyLockState(status);
+
   return (
     <div className="container" style={{ maxWidth: '820px' }}>
       <div className="page-header">
@@ -1290,9 +1300,9 @@ const EditSurveyPage: React.FC = () => {
         </div>
       </div>
 
-      {status !== 'DRAFT' && (
+      {!editLock.canEdit && (
         <div className="alert alert-error" data-testid="edit-non-draft-notice">
-          Only draft surveys can be edited. (แบบสอบถามสถานะ {status} ไม่สามารถแก้ไขได้)
+          {editLock.lockNotice}
         </div>
       )}
 
@@ -1407,11 +1417,13 @@ const EditSurveyPage: React.FC = () => {
                 <select
                   className="select"
                   value={q.type}
-                  onChange={(e) => updateQuestion(qIdx, { type: e.target.value as 'SINGLE_CHOICE' | 'RATING' })}
-                  style={{ maxWidth: '240px' }}
+                  onChange={(e) => updateQuestion(qIdx, { type: e.target.value as SurveyQuestionType })}
+                  style={{ maxWidth: '260px' }}
                 >
                   <option value="SINGLE_CHOICE">ตัวเลือกเดียว (SINGLE_CHOICE)</option>
+                  <option value="MULTIPLE_CHOICE">หลายตัวเลือก (MULTIPLE_CHOICE)</option>
                   <option value="RATING">ให้คะแนน 1–5 (RATING)</option>
+                  <option value="SHORT_TEXT">คำตอบสั้น (SHORT_TEXT)</option>
                 </select>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
                   <input
@@ -1423,7 +1435,7 @@ const EditSurveyPage: React.FC = () => {
                 </label>
               </div>
 
-              {q.type === 'SINGLE_CHOICE' && (
+              {(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && (
                 <div style={{ paddingLeft: '0.75rem' }}>
                   {q.options.map((opt, optIdx) => (
                     <div key={optIdx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.4rem' }}>
