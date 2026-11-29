@@ -208,6 +208,14 @@ responseRouter.get('/:id', requireAuth, requireRole('RESPONDENT'), async (req: R
                 text: true,
                 type: true,
                 orderIndex: true,
+                options: {
+                  select: {
+                    id: true,
+                    text: true,
+                    orderIndex: true,
+                  },
+                  orderBy: { orderIndex: 'asc' },
+                },
               },
             },
             option: {

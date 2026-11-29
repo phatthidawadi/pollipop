@@ -2417,7 +2417,20 @@ const ResponseDetailPage: React.FC = () => {
                     fontSize: '0.92rem',
                   }}
                 >
-                  {ans.option ? ans.option.text : ans.ratingValue !== null ? `${ans.ratingValue} / 5 คะแนน` : '-'}
+                  {ans.option
+                    ? ans.option.text
+                    : Array.isArray(ans.selectedOptionIds) && ans.selectedOptionIds.length > 0
+                    ? ans.selectedOptionIds
+                        .map((optId: string) => {
+                          const found = ans.question?.options?.find((o: any) => o.id === optId);
+                          return found ? found.text : optId;
+                        })
+                        .join(', ')
+                    : ans.ratingValue !== null && ans.ratingValue !== undefined
+                    ? `${ans.ratingValue} / 5 คะแนน`
+                    : ans.textValue
+                    ? ans.textValue
+                    : '-'}
                 </span>
               </div>
             </div>

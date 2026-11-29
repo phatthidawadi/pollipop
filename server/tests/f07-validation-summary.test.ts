@@ -78,6 +78,13 @@ describe('Feature F-07 Unit Tests: MULTIPLE_CHOICE & SHORT_TEXT Validation & Sum
     ]);
     expect(tooLong.valid).toBe(false);
 
+    // Wrong field type (ratingValue or optionId sent for SHORT_TEXT) -> invalid
+    const wrongField = validateAnswersAgainstQuestions(questions, [
+      { questionId: 'q-mc-req', selectedOptionIds: ['opt-a'] } as any,
+      { questionId: 'q-st-req', ratingValue: 5 } as any,
+    ]);
+    expect(wrongField.valid).toBe(false);
+
     // Optional SHORT_TEXT with whitespace -> skipped (not stored)
     const optWs = validateAnswersAgainstQuestions(questions, [
       { questionId: 'q-mc-req', selectedOptionIds: ['opt-a'] } as any,

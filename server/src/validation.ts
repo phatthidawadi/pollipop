@@ -418,10 +418,10 @@ export function validateAnswersAgainstQuestions(
         textValue: null,
       });
     } else if (q.type === 'SHORT_TEXT') {
-      if (hasSelectedOptions) {
+      if (hasSelectedOptions || hasOption || hasRating || !hasText) {
         details.push({
-          field: `answers.${submitted?.index ?? 0}.selectedOptionIds`,
-          message: 'คำถามแบบข้อความสั้นไม่สามารถส่ง selectedOptionIds ได้',
+          field: `answers.${submitted?.index ?? 0}.textValue`,
+          message: 'คำถามแบบข้อความสั้นต้องส่งคำตอบเป็น textValue เท่านั้น',
         });
         continue;
       }

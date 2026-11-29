@@ -162,4 +162,77 @@ describe('Feature F-07: Department Eligibility & Extended Question Types API (TE
     expect(stQ.shortTextAnswers[0]).not.toHaveProperty('email');
     expect(stQ.shortTextAnswers[0]).not.toHaveProperty('name');
   });
+
+  // TEST-55 & TEST-56 (HTTP Integration on PostgreSQL TEXT[] migration)
+  const isPostgres = (process.env.DATABASE_URL || '').startsWith('postgres');
+  const itPg = isPostgres ? it : it.skip;
+
+  itPg('TEST-55 & TEST-56 / AC-53 & AC-54 (PostgreSQL): MULTIPLE_CHOICE POST, summary >100%, and GET /api/responses/:id options mapping', async () => {
+    const mcCreate = await request(app)
+      .post('/api/surveys')
+      .set('Cookie', owner1Cookie)
+      .send({
+        title: 'F-07 Multiple Choice Integration Survey',
+        mode: 'IDENTIFIED',
+        targetDepartment: 'CPE',
+        questions: [
+          {
+            text: 'Which tools do you use?',
+            type: 'MULTIPLE_CHOICE',
+            required: true,
+            options: ['VS Code', 'Docker', 'Git'],
+          },
+        ],
+      });
+    expect(mcCreate.status).toBe(201);
+    const mcSurveyId = mcCreate.body.id;
+    const mcQId = mcCreate.body.questions[0].id;
+    const [o1, o2, o3] = mcCreate.body.questions[0].options.map((o: any) => o.id);
+
+    await request(app).post(`/api/surveys/${mcSurveyId}/publish`).set('Cookie', owner1Cookie);
+
+    // Empty array for required MULTIPLE_CHOICE -> 400 VALIDATION_ERROR
+    const emptyRes = await request(app)
+      .post(`/api/surveys/${mcSurveyId}/responses`)
+      .set('Cookie', student1Cookie)
+      .send({ answers: [{ questionId: mcQId, selectedOptionIds: [] }] });
+    expect(emptyRes.status).toBe(400);
+    expect(emptyRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    // Submit with duplicate optionId (deduped to [o1, o2])
+    const sub1 = await request(app)
+      .post(`/api/surveys/${mcSurveyId}/responses`)
+      .set('Cookie', student1Cookie)
+      .send({ answers: [{ questionId: mcQId, selectedOptionIds: [o1, o2, o1] }] });
+    expect(sub1.status).toBe(201);
+
+    // Verify GET /api/responses/:id includes question.options for UI mapping
+    const detailRes = await request(app)
+      .get(`/api/responses/${sub1.body.id}`)
+      .set('Cookie', student1Cookie);
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.answers[0].selectedOptionIds).toEqual([o1, o2]);
+    expect(detailRes.body.answers[0].question.options).toHaveLength(3);
+
+    // Second student selects [o2, o3] -> o2 has 100%, o1/o3 have 50% (sum = 200%)
+    const s2Login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'student2@pollipop.local', password: DEMO_PASSWORD });
+    const sub2 = await request(app)
+      .post(`/api/surveys/${mcSurveyId}/responses`)
+      .set('Cookie', s2Login.headers['set-cookie'])
+      .send({ answers: [{ questionId: mcQId, selectedOptionIds: [o2, o3] }] });
+    expect(sub2.status).toBe(201);
+
+    const sumRes = await request(app)
+      .get(`/api/surveys/${mcSurveyId}/summary`)
+      .set('Cookie', owner1Cookie);
+    expect(sumRes.status).toBe(200);
+    const mcSummary = sumRes.body.questions[0];
+    expect(mcSummary.type).toBe('MULTIPLE_CHOICE');
+    expect(mcSummary.multiple_select).toBe(true);
+    expect(mcSummary.options.find((o: any) => o.optionId === o1).percentage).toBe(50);
+    expect(mcSummary.options.find((o: any) => o.optionId === o2).percentage).toBe(100);
+    expect(mcSummary.options.find((o: any) => o.optionId === o3).percentage).toBe(50);
+  });
 });
