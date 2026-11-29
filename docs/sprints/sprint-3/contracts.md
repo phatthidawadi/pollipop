@@ -1,0 +1,141 @@
+# Sprint 3 Engineering Contracts (`docs/sprints/sprint-3/contracts.md`)
+**Product Name:** Pollipop — University Review, Feedback, and Survey System  
+**Repository:** `https://github.com/phatthidawadi/pollipop`  
+**Team Members:**  
+- **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
+- **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
+**Document Version:** 1.0 (Contracts-before-code baseline — authored **before** Sprint 3 implementation begins)
+
+---
+
+## 1. Document Revision History
+
+| Version | Date | Author | Summary of Changes & Justification |
+| :---: | :---: | :--- | :--- |
+| **v1.0** | 2026-11-29 | Team (Student 1 & 2) | Initial Sprint 3 scope: `F-08` CSV Export (implement one meaningful workflow slice in Deliverable 2), `F-09` Edge-Case Hardening, Accessibility & Full Regression (contracted now; remaining work targeted 13 December). AC numbering continues from Sprint 2 `AC-56` / `TEST-58`. |
+
+---
+
+## 2. Feature Engineering Contracts
+
+### 2.1 Feature `F-08`: Survey Results CSV Export (`FR-16`, `BR-04`, `BR-05`, `BR-10`, `BR-13`)
+* **Linked Requirements:** `FR-16`, `BR-04`, `BR-05`, `BR-10`, `BR-13`
+* **Dependencies:** `F-04` (Summary), `F-06` (Anonymous mode), `F-07` (Extended question types)
+* **Status in Deliverable 2:** **Implement and test** — this is the Sprint 3 "meaningful slice" required by Part C of the rubric.
+* **No schema migration required.** Computed from existing `Response`, `Answer`, `Question`, `ChoiceOption`, and `User` tables.
+
+#### UI Specification
+* Route `/owner/surveys/:id/summary` (existing — extend):
+  * Add two buttons below the summary heading:
+    * **"Export Summary CSV"** → triggers `GET /api/surveys/:id/export?type=summary` and auto-downloads file.
+    * **"Export Raw CSV"** → triggers `GET /api/surveys/:id/export?type=raw` and auto-downloads file.
+  * Buttons are visible only to the survey owner (`OWNER` role, same access guard as the summary page).
+  * On error (non-2xx): display inline toast "Export failed — please try again."
+
+#### API Specification
+* **`GET /api/surveys/:id/export?type=summary|raw`** (Role: `OWNER` and owner of this specific survey)
+
+  **Request:**
+  * Query param `type`: `"summary"` or `"raw"` (required; `400 VALIDATION_ERROR` if absent or invalid value).
+
+  **Response Headers (success):**
+  ```
+  Content-Type: text/csv; charset=utf-8
+  Content-Disposition: attachment; filename="pollipop-survey-<surveyId>-<type>-<YYYYMMDD>.csv"
+  ```
+
+  **`type=summary` CSV format:**
+  ```
+  Question,Type,Option/Metric,Count,Percentage
+  "How effective were the lectures?",SINGLE_CHOICE,"Excellent",3,60.00%
+  "How effective were the lectures?",SINGLE_CHOICE,"Good",2,40.00%
+  "Overall rating (1-5)",RATING,"Mean",4.20,
+  "Overall rating (1-5)",RATING,"1 star",0,0.00%
+  ...
+  "Comments",SHORT_TEXT,"Total responses",5,
+  "Which features do you use?",MULTIPLE_CHOICE,"Feature A",4,80.00%
+  ```
+
+  **`type=raw` CSV format (IDENTIFIED survey):**
+  ```
+  ResponseId,RespondentId,RespondentEmail,RespondentName,SubmittedAt,Question1Text,...
+  "resp-abc","user-xyz","student1@pollipop.local","Student One","2026-11-29T10:00:00Z","Excellent",...
+  ```
+
+  **`type=raw` CSV format (ANONYMOUS survey — Privacy Rule):**
+  ```
+  ResponseId,Respondent,SubmittedAt,Question1Text,...
+  "resp-abc","Anonymous #1","2026-11-29T10:00:00Z","Good",...
+  ```
+  > `RespondentId`, `RespondentEmail`, `RespondentName` columns are **replaced** with a single `"Anonymous #N"` label. `ResponseId` is retained (it is not PII). Row ordering is randomized to prevent re-identification by submission order.
+
+  **CSV Injection Guard:** Any cell value beginning with `=`, `+`, `-`, or `@` is prefixed with a single quote `'` before writing (e.g., `=CMD` → `'=CMD`).
+
+  **Failure Responses:**
+  * `401 Unauthorized` — no active session.
+  * `403 FORBIDDEN` — authenticated user is not the survey owner.
+  * `404 NOT_FOUND` — survey does not exist.
+  * `400 VALIDATION_ERROR` — `type` param is missing or not `"summary"` or `"raw"`.
+
+#### Acceptance Criteria & System Test Specification
+
+| ID | Acceptance Criterion | System Test (STS) | Priority |
+| :--- | :--- | :--- | :---: |
+| **AC-57** | Owner requests `GET /api/surveys/:id/export?type=summary` → receives `200 OK` with `Content-Type: text/csv` and CSV body whose rows match the survey's question/answer aggregate (counts and percentages align with `GET /api/surveys/:id/summary`). | **TEST-59:** Seed survey with 2 SINGLE_CHOICE questions and 2 responses → `GET /export?type=summary` → assert `200 OK`, CSV header present, row counts match known fixture values. | P0 |
+| **AC-58** | Owner requests `GET /api/surveys/:id/export?type=raw` on an `IDENTIFIED` survey → CSV contains `RespondentEmail` and `RespondentName` columns with correct values. | **TEST-60:** Seed IDENTIFIED survey with 1 response → `GET /export?type=raw` → assert `200 OK`, CSV row contains `student1@pollipop.local` and `Student One`. | P0 |
+| **AC-59** | Owner requests `GET /api/surveys/:id/export?type=raw` on an `ANONYMOUS` survey → CSV contains `"Anonymous #N"` label; `RespondentId`, `RespondentEmail`, `RespondentName` columns are absent. | **TEST-61:** Seed ANONYMOUS survey with 2 responses → `GET /export?type=raw` → assert `200 OK`; parse CSV header → no `RespondentEmail` or `RespondentName` column; body rows contain `"Anonymous #1"` and `"Anonymous #2"` (order-independent). | P0 |
+| **AC-60** | A cell value beginning with `=` is sanitized to `'=` in the exported CSV. | **TEST-62:** Seed SHORT_TEXT response with value `=SUM(A1:A10)` → `GET /export?type=raw` → assert cell value in CSV is `'=SUM(A1:A10)`. | P1 |
+| **AC-61** | A non-owner `OWNER` account or any `RESPONDENT` requesting `/export` receives `403 FORBIDDEN`. | **TEST-63:** Log in as `owner2` → `GET /export` on `owner1`'s survey → `403 FORBIDDEN`; log in as `student1` → same → `403 FORBIDDEN`. | P0 |
+| **AC-62** | Missing or invalid `type` query parameter returns `400 VALIDATION_ERROR`. | **TEST-64:** `GET /export` (no `type`) → `400 VALIDATION_ERROR`; `GET /export?type=full` → `400 VALIDATION_ERROR`. | P1 |
+
+---
+
+### 2.2 Feature `F-09`: Edge-Case Hardening, Accessibility & Full Regression (`NFR-01`–`NFR-05`)
+* **Linked Requirements:** `NFR-01`, `NFR-02`, `NFR-03`, `NFR-04`, `NFR-05`
+* **Dependencies:** All Sprint 1 & Sprint 2 features
+* **Status in Deliverable 2:** **Contracted / Planned** — Remaining work targets **13 December 2026**. No `F-09` tests are marked "Done" in Deliverable 2; they will be marked Done only after execution in Deliverable 3.
+
+#### Sub-features & ACs (Contracted, Not Yet Implemented)
+
+**F-09a: Cozy UI Integration & WCAG Accessibility**
+* Merge `codex/cozy-ui-preview` into `sprint-2-staging` after Sprint 2 feature contracts pass.
+* Ensure all interactive elements (buttons, links, form controls) have accessible labels (`aria-label` or visible text with sufficient contrast ≥ 4.5:1 WCAG AA).
+* Keyboard navigation: all core user journeys (login → submit survey → view submission) completable via keyboard only.
+* **AC-63 / TEST-65 (Planned):** All buttons and links in Cozy UI pass automated contrast check and have accessible labels.
+* **AC-64 / TEST-66 (Planned):** Critical journeys (login, survey submission, summary view) completable via keyboard navigation without mouse.
+
+**F-09b: Race Condition & Network Failure Handling**
+* Double-submit protection on client: disable submit button on first click until response resolves.
+* Session timeout: if `GET /api/auth/me` returns `401` during active use, redirect to `/login` with toast "Session expired."
+* Network retry: on network error (fetch exception), display inline error "Connection error — please try again" without crashing UI state.
+* **AC-65 / TEST-67 (Planned):** Rapid double-click on submit sends only one request (button disabled after first click).
+* **AC-66 / TEST-68 (Planned):** 401 response on any authenticated API call triggers redirect to `/login`.
+
+**F-09c: Full End-to-End Regression Suite**
+* Automated E2E test covering: login as OWNER → create survey with MULTIPLE_CHOICE + SHORT_TEXT + closesAt → publish → login as RESPONDENT (correct dept) → submit answers → login as OWNER → view summary → export CSV.
+* **AC-67 / TEST-69 (Planned):** Full E2E regression suite passes on `main` before Deliverable 3 submission.
+
+---
+
+## 3. Remaining Work Table (to 13 December 2026)
+
+| Feature / Defect | Current Status | Remaining Action | Owner | Target Date |
+| :--- | :---: | :--- | :--- | :---: |
+| `F-08` CSV Export | ✅ Contracted & Implemented (Deliverable 2 slice) | Verify on live Cloud Run; add to E2E suite | `@lmaybelgracel` | 29 Nov 2026 |
+| `F-09a` Cozy UI Integration + WCAG | 🔄 Contracted / In Progress (`codex/cozy-ui-preview`) | Merge into sprint-2-staging, run WCAG contrast audit, fix violations | `@phatthidawadi` | 7 Dec 2026 |
+| `F-09b` Race Condition / Session Timeout / Network Retry | 📋 Contracted / Not Started | Implement double-submit guard + session expiry redirect + network error UI | `@lmaybelgracel` | 10 Dec 2026 |
+| `F-09c` Full E2E Regression Suite | 📋 Contracted / Not Started | Write and run Playwright/Vitest E2E covering full happy path + key rejections | Both | 13 Dec 2026 |
+| `docs/traceability.md` Update | 🔄 In Progress | Add Sprint 2 & Sprint 3 rows; mark untested ACs as "Planned" | Both | 29 Nov 2026 |
+| `docs/srs.md` v1.2 | 🔄 In Progress | Add FR-11 (edit only), FR-13, FR-14, FR-15, FR-16 full text; update Sprint allocation | `@phatthidawadi` | 29 Nov 2026 |
+
+---
+
+## 4. Definition of Done (Sprint 3 — target 13 December 2026)
+
+- [ ] All `F-08` ACs (AC-57–AC-62) pass automated tests on `main`.
+- [ ] `F-09a`: Cozy UI merged, contrast ratio ≥ 4.5:1 on all interactive elements, keyboard nav verified.
+- [ ] `F-09b`: Double-submit guard and session-expiry redirect implemented and tested.
+- [ ] `F-09c`: Full E2E regression suite passes on live Cloud Run URL.
+- [ ] `docs/traceability.md` complete — no requirement listed as "Done" without corresponding passing test evidence.
+- [ ] Final release tagged on `main` and auto-deployed to `sda0ec11f` Cloud Run.
+- [ ] Combined PDF report (Deliverable 3) submitted on LEB2 before 13 December 23:59.
