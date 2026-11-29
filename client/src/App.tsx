@@ -10,7 +10,28 @@ import {
 } from 'react-router-dom';
 import { useAuth } from './AuthContext';
 import { apiRequest, ApiErrorShape } from './api';
-import { getTakeSurveyLockState } from './surveyGuard';
+import { getTakeSurveyLockState, getEditSurveyLockState } from './surveyGuard';
+import { formatRemainingHoursMinutes, get24hReminderSurveys } from './cozySurveyHelpers';
+import { useTheme } from './ThemeContext';
+import { useLanguage } from './i18n';
+import { CozyWindow } from './components/CozyWindow';
+import { CozyDeskScene } from './components/CozyDeskScene';
+import {
+  StudentProfileCardView,
+  StudentProfileEditorPage,
+  loadSavedCardConfig,
+} from './components/StudentProfileCard';
+import { NoticeBoard } from './components/NoticeBoard';
+import {
+  CoffeeMugProp,
+  GamepadProp,
+  HeadsetProp,
+  PuffyLollipopCharm,
+  PuffyWrappedCandyCharm,
+  PuffyMacaronCharm,
+  PuffyStarCharm,
+  PuffyIceCreamCharm,
+} from './components/CandyCharms';
 
 // ---------------------------------------------------------------------------
 // Sweet Candy SVG Icons & Decorative Elements
@@ -286,20 +307,46 @@ export const HeroCandyRight: React.FC = () => (
   </svg>
 );
 
-export const HeroBanner: React.FC = () => (
-  <div className="hero-banner">
-    <HeroCandyLeft />
-    <HeroCandyRight />
-    <div className="hero-banner-tag">A LITTLE SPACE FOR YOUR VOICE</div>
-    <h1 className="hero-banner-title">
-      พื้นที่เล็ก ๆ สำหรับ <span className="accent">ทุกความคิดเห็น</span>
-    </h1>
-    <p className="hero-banner-subtitle">
-      แบ่งปันเรื่องเล็ก ๆ เพื่อชีวิตในมหาวิทยาลัยที่ดีขึ้น
-    </p>
-    <div className="hero-banner-quote">a little thought, a sweeter campus ♡</div>
-  </div>
-);
+export const HeroBanner: React.FC = () => {
+  const { t } = useLanguage();
+  const { roomStyle } = useTheme();
+  const isGamer = roomStyle === 'gamer';
+  return (
+    <div className="hero-banner">
+      <div className="hero-charm-cluster hero-charm-left" aria-hidden="true">
+        {isGamer ? (
+          <>
+            <GamepadProp size={62} className="charm-tilt-left" />
+            <PuffyStarCharm size={24} className="charm-float-sub" />
+          </>
+        ) : (
+          <>
+            <PuffyLollipopCharm size={54} className="charm-tilt-left" />
+            <PuffyWrappedCandyCharm size={46} tone="blue" className="charm-tilt-right" />
+            <PuffyStarCharm size={24} className="charm-float-sub" />
+          </>
+        )}
+      </div>
+      <div className="hero-charm-cluster hero-charm-right" aria-hidden="true">
+        {isGamer ? (
+          <>
+            <HeadsetProp size={48} />
+            <CoffeeMugProp size={42} className="charm-tilt-right" />
+          </>
+        ) : (
+          <>
+            <PuffyMacaronCharm size={44} className="charm-tilt-right" />
+            <PuffyWrappedCandyCharm size={44} tone="pink" className="charm-tilt-left" />
+            <PuffyIceCreamCharm size={46} className="charm-float-sub" />
+          </>
+        )}
+      </div>
+      <div className="hero-handwriting">{t('roomWelcomeScript')}</div>
+      <h1 className="hero-banner-title">{t('roomWelcomeTitle')}</h1>
+      <p className="hero-banner-subtitle">{t('roomWelcomeSub')}</p>
+    </div>
+  );
+};
 
 // ---------------------------------------------------------------------------
 // Category Determination Helper
@@ -362,6 +409,8 @@ export function getSurveyCategory(title: string, description?: string | null): {
 // ---------------------------------------------------------------------------
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const { lang, toggleLang, t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -371,77 +420,127 @@ export const Navbar: React.FC = () => {
   };
 
   const isOwner = user?.role === 'OWNER';
+  const homePath = user ? (isOwner ? '/owner/surveys' : '/surveys') : '/login';
   const isMySurveysActive = location.pathname.startsWith('/owner/surveys');
+  const isProfileActive = location.pathname === '/profile';
   const isAllSurveysActive =
     location.pathname === '/surveys' ||
     (location.pathname.startsWith('/surveys/') && !isMySurveysActive);
 
   return (
     <header className="navbar">
-      <Link
-        to={user ? (isOwner ? '/owner/surveys' : '/surveys') : '/login'}
-        className="brand"
-      >
+      <Link to={homePath} className="brand">
         <span className="brand-title">Pollipop</span>
         <div className="brand-icon">
-          <LollipopIcon size={34} />
+          <LollipopIcon size={36} />
         </div>
       </Link>
 
-      {user && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-          <nav className="nav-links">
+      <div className="navbar-right">
+        {user && (
+          <nav className="nav-links" aria-label="Main navigation">
             <Link
-              to="/surveys"
-              className={`nav-link ${isAllSurveysActive && !isMySurveysActive ? 'active' : ''}`}
+              to={homePath}
+              className={`nav-link ${
+                location.pathname === '/surveys' && !location.search.includes('view=board')
+                  ? 'active'
+                  : isOwner && isMySurveysActive
+                  ? 'active'
+                  : ''
+              }`}
             >
-              แบบสอบถามทั้งหมด
+              {t('navHome')}
             </Link>
             <Link
-              to={isOwner ? '/owner/surveys' : '/surveys'}
-              className={`nav-link ${isMySurveysActive ? 'active' : ''}`}
+              to={isOwner ? '/owner/surveys' : '/surveys?view=board'}
+              className={`nav-link ${
+                !isOwner &&
+                (location.search.includes('view=board') ||
+                  location.pathname.startsWith('/surveys/'))
+                  ? 'active'
+                  : ''
+              }`}
             >
-              แบบสอบถามของฉัน
+              {isOwner ? t('navMySurveys') : t('navSurveys')}
+            </Link>
+            <Link to="/profile" className={`nav-link ${isProfileActive ? 'active' : ''}`} data-testid="nav-profile-link">
+              {t('navProfile')}
             </Link>
           </nav>
+        )}
 
-          <div className="nav-user">
-            <div className="nav-avatar" title={user.name}>
-              {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+        <div className="navbar-controls">
+          <button
+            type="button"
+            className="nav-pill-btn"
+            onClick={toggleLang}
+            aria-label="Toggle language TH/EN"
+            data-testid="lang-toggle-btn"
+          >
+            {lang === 'th' ? 'TH / EN' : 'EN / TH'}
+          </button>
+
+          <button
+            type="button"
+            className="nav-pill-btn"
+            onClick={toggleTheme}
+            aria-label={theme === 'light' ? t('darkMode') : t('lightMode')}
+            data-testid="theme-toggle-btn"
+          >
+            {theme === 'light' ? t('darkMode') : t('lightMode')}
+          </button>
+
+          {user ? (
+            <div className="nav-user">
+              <Link to="/profile" className="nav-avatar" title={user.name}>
+                {user.name ? user.name.charAt(0).toUpperCase() : 'U'}
+              </Link>
+              <div className="nav-user-info">
+                <span data-testid="nav-user-name" style={{ fontWeight: 600 }}>
+                  {user.name}
+                </span>
+                <span className="badge badge-role" data-testid="nav-user-role">
+                  {user.role}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
+                onClick={handleLogout}
+                data-testid="logout-btn"
+              >
+                {t('navLogout')}
+              </button>
             </div>
-            <div className="nav-user-info">
-              <span data-testid="nav-user-name" style={{ fontWeight: 600 }}>
-                {user.name}
-              </span>
-              <span className="badge badge-role" data-testid="nav-user-role">
-                {user.role}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-outline"
-              style={{ fontSize: '0.82rem', padding: '0.35rem 0.75rem' }}
-              onClick={handleLogout}
-              data-testid="logout-btn"
-            >
-              ออกจากระบบ
-            </button>
-          </div>
+          ) : (
+            <Link to="/login" className="btn btn-primary" style={{ fontSize: '0.84rem', padding: '0.4rem 0.9rem' }}>
+              {t('navLogin')}
+            </Link>
+          )}
         </div>
-      )}
+      </div>
     </header>
   );
 };
 
 // ---------------------------------------------------------------------------
-// Login Page
+// Login & Register Page (Full-Viewport Spacious Pastel Card)
 // ---------------------------------------------------------------------------
 const LoginPage: React.FC = () => {
   const { user, login } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [regName, setRegName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regDept, setRegDept] = useState('CPE');
+  const [regPassword, setRegPassword] = useState('');
+  const [regConfirm, setRegConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [registerNotice, setRegisterNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -453,6 +552,7 @@ const LoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setRegisterNotice(null);
     setSubmitting(true);
     try {
       const loggedIn = await login(email, password);
@@ -462,25 +562,49 @@ const LoginPage: React.FC = () => {
       if (apiErr.details && apiErr.details.length > 0) {
         setError(apiErr.details.map((d) => d.message).join(', '));
       } else {
-        setError(apiErr.message || 'เข้าสู่ระบบไม่สำเร็จ');
+        setError(apiErr.message || t('loginErrorFallback'));
       }
     } finally {
       setSubmitting(false);
     }
   };
 
+  const handleRegisterSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setRegisterNotice(null);
+    if (!regName.trim() || !regEmail.trim() || !regPassword.trim()) {
+      setError(t('registerRequiredErr'));
+      return;
+    }
+    if (regPassword.length < 8) {
+      setError(t('registerPassLenErr'));
+      return;
+    }
+    if (regPassword !== regConfirm) {
+      setError(t('registerPassMatchErr'));
+      return;
+    }
+    setRegisterNotice(t('registerPreviewSuccess'));
+  };
+
   return (
-    <div className="container" style={{ maxWidth: 480, marginTop: '2.5rem' }}>
-      <div className="card" style={{ position: 'relative' }}>
+    <div className="login-fullscreen-wrap">
+      <div className="card login-card login-card-expanded" style={{ position: 'relative', marginBottom: 0 }}>
         <CornerCandyDecor />
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.35rem' }}>
-            <span className="brand-title" style={{ fontSize: '2.1rem' }}>Pollipop</span>
-            <LollipopIcon size={38} />
+        <div className="login-card-header">
+          <div className="hero-handwriting login-handwriting">
+            {t('roomWelcomeScript')}
           </div>
-          <h2 style={{ margin: '0.3rem 0 0.25rem 0', fontSize: '1.25rem' }}>เข้าสู่ระบบ</h2>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', margin: 0 }}>
-            เลือกเข้าสู่ระบบในบทบาทอาจารย์ผู้สร้าง หรือนักศึกษาผู้ตอบแบบสอบถาม (Release 2)
+          <div className="login-brand-row">
+            <span className="brand-title login-brand-title">Pollipop</span>
+            <LollipopIcon size={44} />
+          </div>
+          <h2 className="login-heading">
+            {authMode === 'login' ? t('loginTitle') : t('registerTitle')}
+          </h2>
+          <p className="login-sub">
+            {authMode === 'login' ? t('loginSub') : t('registerSub')}
           </p>
         </div>
 
@@ -490,43 +614,153 @@ const LoginPage: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="form-group">
-            <label htmlFor="email">อีเมลมหาวิทยาลัย (Email)</label>
-            <input
-              id="email"
-              type="email"
-              className="input"
-              placeholder="owner1@pollipop.local หรือ student1@pollipop.local"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              data-testid="email-input"
-            />
+        {registerNotice && (
+          <div className="alert-success" data-testid="register-notice">
+            {registerNotice}
           </div>
+        )}
 
-          <div className="form-group">
-            <label htmlFor="password">รหัสผ่าน (Password)</label>
-            <input
-              id="password"
-              type="password"
-              className="input"
-              placeholder="กรอกรหัสผ่าน"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              data-testid="password-input"
-            />
-          </div>
+        {authMode === 'login' ? (
+          <form onSubmit={handleSubmit} noValidate>
+            <div className="form-group">
+              <label htmlFor="email">{t('emailLabel')}</label>
+              <input
+                id="email"
+                type="email"
+                className="input login-input-lg"
+                placeholder="owner1@pollipop.local / student1@pollipop.local"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                data-testid="email-input"
+              />
+            </div>
 
-          <button
-            type="submit"
-            className="btn btn-primary"
-            style={{ width: '100%', marginTop: '0.75rem', padding: '0.75rem' }}
-            disabled={submitting}
-            data-testid="login-submit"
-          >
-            {submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
-          </button>
-        </form>
+            <div className="form-group">
+              <label htmlFor="password">{t('passwordLabel')}</label>
+              <input
+                id="password"
+                type="password"
+                className="input login-input-lg"
+                placeholder={t('passwordPlaceholder')}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                data-testid="password-input"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary login-submit-lg"
+              disabled={submitting}
+              data-testid="login-submit"
+            >
+              {submitting ? t('loggingInBtn') : t('loginBtn')}
+            </button>
+
+            <div className="login-switch-row">
+              <span>{t('noAccountPrompt')}</span>
+              <button
+                type="button"
+                className="login-switch-btn"
+                onClick={() => {
+                  setAuthMode('register');
+                  setError(null);
+                  setRegisterNotice(null);
+                }}
+                data-testid="open-register-btn"
+              >
+                {t('createAccountBtn')}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <form onSubmit={handleRegisterSubmit} noValidate>
+            <div className="form-row-2">
+              <div className="form-group">
+                <label htmlFor="reg-name">{t('profileDisplayName')}</label>
+                <input
+                  id="reg-name"
+                  className="input login-input-lg"
+                  placeholder={t('registerNamePlaceholder')}
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                  data-testid="register-name-input"
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="reg-dept">{t('profileFaculty')}</label>
+                <input
+                  id="reg-dept"
+                  className="input login-input-lg"
+                  value={regDept}
+                  onChange={(e) => setRegDept(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="reg-email">{t('emailLabel')}</label>
+              <input
+                id="reg-email"
+                type="email"
+                className="input login-input-lg"
+                placeholder="student@university.ac.th"
+                value={regEmail}
+                onChange={(e) => setRegEmail(e.target.value)}
+                data-testid="register-email-input"
+              />
+            </div>
+
+            <div className="form-row-2">
+              <div className="form-group">
+                <label htmlFor="reg-pass">{t('passwordLabel')}</label>
+                <input
+                  id="reg-pass"
+                  type="password"
+                  className="input login-input-lg"
+                  placeholder={t('registerPassPlaceholder')}
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="reg-confirm">{t('registerConfirmPass')}</label>
+                <input
+                  id="reg-confirm"
+                  type="password"
+                  className="input login-input-lg"
+                  placeholder={t('registerConfirmPlaceholder')}
+                  value={regConfirm}
+                  onChange={(e) => setRegConfirm(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-primary login-submit-lg"
+              data-testid="register-submit"
+            >
+              {t('createAccountBtn')}
+            </button>
+
+            <div className="login-switch-row">
+              <span>{t('haveAccountPrompt')}</span>
+              <button
+                type="button"
+                className="login-switch-btn"
+                onClick={() => {
+                  setAuthMode('login');
+                  setError(null);
+                  setRegisterNotice(null);
+                }}
+                data-testid="back-to-login-btn"
+              >
+                {t('loginBtn')}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
@@ -537,8 +771,11 @@ function formatSurveyDeadline(closesAt?: string | null): string | null {
   const d = new Date(closesAt);
   if (Number.isNaN(d.getTime())) return null;
   return d.toLocaleString('th-TH', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
@@ -791,19 +1028,6 @@ const OwnerDashboardPage: React.FC = () => {
                       <span>
                         {s.responseCount > 0 ? `ผู้ตอบแล้ว ${s.responseCount} คน` : 'ยังไม่มีผู้ตอบ'}
                       </span>
-                      {s.closesAt && (
-                        <>
-                          <span className="meta-dot">•</span>
-                          <span
-                            className={`badge ${s.isExpired ? 'badge-closed' : 'badge-role'}`}
-                            data-testid={`survey-deadline-${s.id}`}
-                          >
-                            {s.isExpired
-                              ? `หมดเวลาแล้ว (${formatSurveyDeadline(s.closesAt)})`
-                              : `ปิดรับคำตอบ: ${formatSurveyDeadline(s.closesAt)}`}
-                          </span>
-                        </>
-                      )}
                     </div>
                   </div>
                 </div>
@@ -820,14 +1044,24 @@ const OwnerDashboardPage: React.FC = () => {
                   </button>
 
                   {s.status === 'DRAFT' && (
-                    <button
-                      type="button"
-                      className="btn-publish-draft"
-                      onClick={() => handlePublish(s.id)}
-                      data-testid={`publish-btn-${s.id}`}
-                    >
-                      เผยแพร่ (Publish)
-                    </button>
+                    <>
+                      <Link
+                        to={`/owner/surveys/${s.id}/edit`}
+                        className="btn btn-outline"
+                        style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
+                        data-testid={`edit-survey-link-${s.id}`}
+                      >
+                        แก้ไข (Edit)
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn-publish-draft"
+                        onClick={() => handlePublish(s.id)}
+                        data-testid={`publish-btn-${s.id}`}
+                      >
+                        เผยแพร่ (Publish)
+                      </button>
+                    </>
                   )}
 
                   {s.status === 'PUBLISHED' && (
@@ -876,18 +1110,382 @@ const OwnerDashboardPage: React.FC = () => {
 // ---------------------------------------------------------------------------
 // Create Survey Page
 // ---------------------------------------------------------------------------
+type SurveyQuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'RATING' | 'SHORT_TEXT';
+
 interface DraftQuestionForm {
   text: string;
-  type: 'SINGLE_CHOICE' | 'RATING';
+  type: SurveyQuestionType;
   required: boolean;
   options: string[];
 }
+
+function toDatetimeLocalValue(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+interface EditSurveyDetailDto {
+  id: string;
+  title: string;
+  description: string | null;
+  mode: 'IDENTIFIED' | 'ANONYMOUS';
+  status: 'DRAFT' | 'PUBLISHED' | 'CLOSED';
+  targetDepartment?: string | null;
+  closesAt?: string | null;
+  questions: {
+    id: string;
+    text: string;
+    type: SurveyQuestionType;
+    required: boolean;
+    orderIndex: number;
+    options: { id: string; text: string; orderIndex: number }[];
+  }[];
+}
+
+const EditSurveyPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED' | 'CLOSED'>('DRAFT');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [mode, setMode] = useState<'IDENTIFIED' | 'ANONYMOUS'>('IDENTIFIED');
+  const [targetDepartment, setTargetDepartment] = useState<string>('');
+  const [closesAt, setClosesAt] = useState('');
+  const [questions, setQuestions] = useState<DraftQuestionForm[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    apiRequest<EditSurveyDetailDto>(`/api/surveys/${id}`)
+      .then((data) => {
+        setStatus(data.status);
+        setTitle(data.title);
+        setDescription(data.description || '');
+        setMode(data.mode);
+        setTargetDepartment(data.targetDepartment || '');
+        setClosesAt(toDatetimeLocalValue(data.closesAt));
+        setQuestions(
+          data.questions.map((q) => ({
+            text: q.text,
+            type: q.type,
+            required: q.required,
+            options:
+              q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE'
+                ? q.options.map((o) => o.text)
+                : [],
+          }))
+        );
+      })
+      .catch((err) => setError(err.message || 'ไม่สามารถโหลดข้อมูลแบบสอบถามได้'))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const moveQuestion = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= questions.length) return;
+    const copy = [...questions];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(target, 0, moved);
+    setQuestions(copy);
+  };
+
+  const addQuestion = () => {
+    setQuestions([...questions, { text: '', type: 'SINGLE_CHOICE', required: true, options: ['', ''] }]);
+  };
+
+  const removeQuestion = (idx: number) => {
+    if (questions.length <= 1) return;
+    setQuestions(questions.filter((_, i) => i !== idx));
+  };
+
+  const updateQuestion = (idx: number, patch: Partial<DraftQuestionForm>) => {
+    const copy = [...questions];
+    copy[idx] = { ...copy[idx], ...patch };
+    if (
+      (patch.type === 'SINGLE_CHOICE' || patch.type === 'MULTIPLE_CHOICE') &&
+      copy[idx].options.length < 2
+    ) {
+      copy[idx].options = ['', ''];
+    }
+    setQuestions(copy);
+  };
+
+  const updateOption = (qIdx: number, optIdx: number, val: string) => {
+    const copy = [...questions];
+    const opts = [...copy[qIdx].options];
+    opts[optIdx] = val;
+    copy[qIdx] = { ...copy[qIdx], options: opts };
+    setQuestions(copy);
+  };
+
+  const addOption = (qIdx: number) => {
+    const copy = [...questions];
+    if (copy[qIdx].options.length >= 10) return;
+    copy[qIdx] = { ...copy[qIdx], options: [...copy[qIdx].options, ''] };
+    setQuestions(copy);
+  };
+
+  const removeOption = (qIdx: number, optIdx: number) => {
+    const copy = [...questions];
+    if (copy[qIdx].options.length <= 2) return;
+    copy[qIdx] = { ...copy[qIdx], options: copy[qIdx].options.filter((_, i) => i !== optIdx) };
+    setQuestions(copy);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!id || status !== 'DRAFT') return;
+    setError(null);
+    setSubmitting(true);
+    try {
+      let closesAtPayload: string | null = null;
+      if (closesAt.trim()) {
+        const parsedDate = new Date(closesAt);
+        closesAtPayload = Number.isNaN(parsedDate.getTime()) ? closesAt : parsedDate.toISOString();
+      }
+      await apiRequest(`/api/surveys/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title,
+          description: description || null,
+          mode,
+          targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
+          closesAt: closesAtPayload,
+          questions: questions.map((q) => ({
+            text: q.text,
+            type: q.type,
+            required: q.required,
+            ...(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? { options: q.options } : {}),
+          })),
+        }),
+      });
+      navigate('/owner/surveys');
+    } catch (err: any) {
+      const apiErr = err as ApiErrorShape;
+      if (apiErr.details && apiErr.details.length > 0) {
+        setError(apiErr.details.map((d) => `${d.field}: ${d.message}`).join(' | '));
+      } else {
+        setError(apiErr.message || 'ไม่สามารถบันทึกการแก้ไขได้');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="container">
+        <div className="empty-state">กำลังโหลดข้อมูลแบบสอบถาม...</div>
+      </div>
+    );
+  }
+
+  const editLock = getEditSurveyLockState(status);
+
+  return (
+    <div className="container" style={{ maxWidth: '820px' }}>
+      <div className="page-header">
+        <div>
+          <Link to="/owner/surveys" style={{ fontSize: '0.88rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
+            ← กลับหน้าจัดการแบบสอบถาม
+          </Link>
+          <h2 className="page-title" style={{ marginTop: '0.35rem' }}>
+            แก้ไขแบบสอบถามฉบับร่าง (Edit Draft Survey)
+          </h2>
+        </div>
+      </div>
+
+      {!editLock.canEdit && (
+        <div className="alert alert-error" data-testid="edit-non-draft-notice">
+          {editLock.lockNotice}
+        </div>
+      )}
+
+      {error && (
+        <div className="alert alert-error" data-testid="edit-survey-error">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="card" style={{ opacity: status !== 'DRAFT' ? 0.65 : 1 }}>
+        <fieldset disabled={status !== 'DRAFT' || submitting} style={{ border: 'none', padding: 0, margin: 0 }}>
+          <div className="form-group">
+            <label className="form-label">ชื่อแบบสอบถาม *</label>
+            <input
+              type="text"
+              className="input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              data-testid="edit-survey-title-input"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">คำอธิบาย</label>
+            <textarea
+              className="textarea"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+            />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div className="form-group">
+              <label className="form-label">โหมดแบบสอบถาม</label>
+              <select
+                className="select"
+                value={mode}
+                onChange={(e) => setMode(e.target.value as 'IDENTIFIED' | 'ANONYMOUS')}
+              >
+                <option value="IDENTIFIED">ระบุตัวตน (IDENTIFIED)</option>
+                <option value="ANONYMOUS">ไม่ระบุตัวตน (ANONYMOUS)</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">ภาควิชาเป้าหมาย (Target Department)</label>
+              <select
+                className="select"
+                value={targetDepartment}
+                onChange={(e) => setTargetDepartment(e.target.value)}
+                data-testid="edit-survey-dept-select"
+              >
+                <option value="">All Departments (ทุกภาควิชา)</option>
+                <option value="CPE">CPE</option>
+                <option value="ENV">ENV</option>
+                <option value="ME">ME</option>
+                <option value="ECE">ECE</option>
+                <option value="ISE">ISE</option>
+                <option value="CRE">CRE</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">วันเวลาปิดรับคำตอบอัตโนมัติ (Optional)</label>
+            <input
+              type="datetime-local"
+              className="input"
+              value={closesAt}
+              onChange={(e) => setClosesAt(e.target.value)}
+              data-testid="edit-survey-closes-at-input"
+            />
+          </div>
+
+          <h3 style={{ marginTop: '1.25rem', marginBottom: '0.75rem' }}>รายการคำถาม ({questions.length})</h3>
+          {questions.map((q, qIdx) => (
+            <div key={qIdx} className="question-box" style={{ marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <strong>คำถามข้อที่ {qIdx + 1}</strong>
+                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  <button type="button" className="btn btn-outline" onClick={() => moveQuestion(qIdx, -1)} disabled={qIdx === 0}>
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => moveQuestion(qIdx, 1)}
+                    disabled={qIdx === questions.length - 1}
+                  >
+                    ↓
+                  </button>
+                  {questions.length > 1 && (
+                    <button type="button" className="btn btn-danger" onClick={() => removeQuestion(qIdx)}>
+                      ลบข้อนี้
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="form-group">
+                <input
+                  type="text"
+                  className="input"
+                  value={q.text}
+                  onChange={(e) => updateQuestion(qIdx, { text: e.target.value })}
+                  placeholder="ข้อความคำถาม"
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <select
+                  className="select"
+                  value={q.type}
+                  onChange={(e) => updateQuestion(qIdx, { type: e.target.value as SurveyQuestionType })}
+                  style={{ maxWidth: '260px' }}
+                >
+                  <option value="SINGLE_CHOICE">ตัวเลือกเดียว (SINGLE_CHOICE)</option>
+                  <option value="MULTIPLE_CHOICE">หลายตัวเลือก (MULTIPLE_CHOICE)</option>
+                  <option value="RATING">ให้คะแนน 1–5 (RATING)</option>
+                  <option value="SHORT_TEXT">คำตอบสั้น (SHORT_TEXT)</option>
+                </select>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
+                  <input
+                    type="checkbox"
+                    checked={q.required}
+                    onChange={(e) => updateQuestion(qIdx, { required: e.target.checked })}
+                  />
+                  บังคับตอบ (Required)
+                </label>
+              </div>
+
+              {(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && (
+                <div style={{ paddingLeft: '0.75rem' }}>
+                  {q.options.map((opt, optIdx) => (
+                    <div key={optIdx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.4rem' }}>
+                      <input
+                        type="text"
+                        className="input"
+                        value={opt}
+                        onChange={(e) => updateOption(qIdx, optIdx, e.target.value)}
+                        placeholder={`ตัวเลือกที่ ${optIdx + 1}`}
+                        required
+                      />
+                      {q.options.length > 2 && (
+                        <button type="button" className="btn btn-outline" onClick={() => removeOption(qIdx, optIdx)}>
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {q.options.length < 10 && (
+                    <button type="button" className="btn btn-outline" onClick={() => addOption(qIdx)}>
+                      + เพิ่มตัวเลือก
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ))}
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.25rem' }}>
+            <button type="button" className="btn btn-outline" onClick={addQuestion}>
+              + เพิ่มคำถาม
+            </button>
+            <button type="submit" className="btn btn-primary" data-testid="save-edit-survey-btn" disabled={submitting}>
+              {submitting ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข (Save Draft)'}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </div>
+  );
+};
 
 const CreateSurveyPage: React.FC = () => {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [mode, setMode] = useState<'IDENTIFIED' | 'ANONYMOUS'>('IDENTIFIED');
+  const [targetDepartment, setTargetDepartment] = useState<string>('');
   const [closesAt, setClosesAt] = useState('');
   const [questions, setQuestions] = useState<DraftQuestionForm[]>([
     {
@@ -957,12 +1555,13 @@ const CreateSurveyPage: React.FC = () => {
           title,
           description: description || undefined,
           mode,
+          targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
           closesAt: closesAtPayload,
           questions: questions.map((q) => ({
             text: q.text,
             type: q.type,
             required: q.required,
-            options: q.type === 'SINGLE_CHOICE' ? q.options : undefined,
+            options: q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? q.options : undefined,
           })),
         }),
       });
@@ -1034,7 +1633,26 @@ const CreateSurveyPage: React.FC = () => {
           </div>
 
           <div className="form-group">
-            <label htmlFor="survey-closes-at">กำหนดวัน-เวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)</label>
+            <label htmlFor="survey-target-dept">ภาควิชาเป้าหมาย (Target Department)</label>
+            <select
+              id="survey-target-dept"
+              className="select"
+              value={targetDepartment}
+              onChange={(e) => setTargetDepartment(e.target.value)}
+              data-testid="survey-target-dept-select"
+            >
+              <option value="">All Departments (ทุกภาควิชา)</option>
+              <option value="CPE">CPE</option>
+              <option value="ENV">ENV</option>
+              <option value="ME">ME</option>
+              <option value="ECE">ECE</option>
+              <option value="ISE">ISE</option>
+              <option value="CRE">CRE</option>
+            </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="survey-closes-at">กำหนดวันเวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)</label>
             <input
               id="survey-closes-at"
               type="datetime-local"
@@ -1044,7 +1662,7 @@ const CreateSurveyPage: React.FC = () => {
               data-testid="survey-closes-at-input"
             />
             <small style={{ color: 'var(--text-muted)', fontSize: '0.82rem', display: 'block', marginTop: '0.25rem' }}>
-              หากไม่ระบุ แบบสอบถามจะเปิดรับคำตอบจนกว่าเจ้าของจะกดปิดด้วยตนเอง (ต้องเป็นเวลาในอนาคต)
+              หากเว้นว่าง แบบสอบถามจะเปิดรับคำตอบจนกว่าเจ้าของแบบสอบถามจะกดปิดด้วยตนเอง
             </small>
           </div>
 
@@ -1093,13 +1711,15 @@ const CreateSurveyPage: React.FC = () => {
                     value={q.type}
                     onChange={(e) =>
                       updateQuestion(qIdx, {
-                        type: e.target.value as 'SINGLE_CHOICE' | 'RATING',
+                        type: e.target.value as SurveyQuestionType,
                       })
                     }
                     data-testid={`question-type-${qIdx}`}
                   >
                     <option value="SINGLE_CHOICE">ตัวเลือกเดียว (SINGLE_CHOICE 2–10 ตัวเลือก)</option>
+                    <option value="MULTIPLE_CHOICE">หลายตัวเลือก (MULTIPLE_CHOICE 2–10 ตัวเลือก)</option>
                     <option value="RATING">เรตติ้งคะแนน 1–5 (RATING)</option>
+                    <option value="SHORT_TEXT">คำตอบข้อความสั้น (SHORT_TEXT สูงสุด 1,000 ตัวอักษร)</option>
                   </select>
                 </div>
 
@@ -1114,7 +1734,7 @@ const CreateSurveyPage: React.FC = () => {
                 </label>
               </div>
 
-              {q.type === 'SINGLE_CHOICE' && (
+              {(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && (
                 <div style={{ marginTop: '0.75rem' }}>
                   <label style={{ fontWeight: 600, display: 'block', marginBottom: '0.4rem', fontSize: '0.9rem' }}>
                     ตัวเลือกคำตอบ (กำหนดได้ 2–10 ตัวเลือก)
@@ -1193,6 +1813,7 @@ interface RespondentSurveyItem {
   description: string | null;
   mode: string;
   status: string;
+  targetDepartment?: string | null;
   closesAt?: string | null;
   isExpired?: boolean;
   questionCount: number;
@@ -1201,11 +1822,19 @@ interface RespondentSurveyItem {
 }
 
 const RespondentSurveyListPage: React.FC = () => {
+  const { user } = useAuth();
+  const { lang, t } = useLanguage();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [surveys, setSurveys] = useState<RespondentSurveyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterAnswered, setFilterAnswered] = useState<'ALL' | 'UNANSWERED' | 'ANSWERED'>('ALL');
+  const savedCard = useMemo(() => loadSavedCardConfig(user), [user]);
+
+  const isBoardOpen = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('view') === 'board';
+  }, [location.search]);
 
   useEffect(() => {
     apiRequest<RespondentSurveyItem[]>('/api/surveys')
@@ -1214,208 +1843,117 @@ const RespondentSurveyListPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const counts = useMemo(() => {
-    const total = surveys.length;
-    const unanswered = surveys.filter((s) => !s.answered).length;
-    const answered = surveys.filter((s) => s.answered).length;
-    return { total, unanswered, answered };
-  }, [surveys]);
+  const urgentReminders = useMemo(
+    () => get24hReminderSurveys(surveys, user?.department ?? null),
+    [surveys, user?.department]
+  );
 
-  const filteredSurveys = useMemo(() => {
-    return surveys.filter((s) => {
-      if (filterAnswered === 'UNANSWERED' && s.answered) return false;
-      if (filterAnswered === 'ANSWERED' && !s.answered) return false;
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchTitle = s.title.toLowerCase().includes(query);
-        const matchDesc = s.description ? s.description.toLowerCase().includes(query) : false;
-        if (!matchTitle && !matchDesc) return false;
-      }
-      return true;
-    });
-  }, [surveys, filterAnswered, searchQuery]);
+  // F-06 §2.2 C: Poll every 60s while 24h reminder is visible so auto-dismiss catches expiry/closure
+  useEffect(() => {
+    if (urgentReminders.length === 0) return;
+    const timer = window.setInterval(() => {
+      apiRequest<RespondentSurveyItem[]>('/api/surveys')
+        .then((data) => setSurveys(data))
+        .catch(() => {});
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [urgentReminders.length]);
+
+  const handleOpenBoard = () => {
+    navigate('/surveys?view=board');
+  };
+
+  const handleBackToDesk = () => {
+    navigate('/surveys');
+  };
+
+  if (!isBoardOpen) {
+    return (
+      <div className="container room-container desk-page-container">
+        <CozyDeskScene
+          user={user}
+          surveys={surveys}
+          savedCard={savedCard}
+          onOpenBoard={handleOpenBoard}
+        />
+        <div className="sweet-footer">{t('footerNote')}</div>
+      </div>
+    );
+  }
 
   return (
-    <div className="container">
-      {/* Top Hero Banner */}
+    <div className="container room-container">
+      <div className="desk-return-bar">
+        <button
+          type="button"
+          className="btn btn-outline desk-return-btn"
+          onClick={handleBackToDesk}
+          data-testid="back-to-desk-btn"
+        >
+          ← {t('deskBackToDesk')}
+        </button>
+      </div>
+
       <HeroBanner />
 
-      {/* Section Header */}
-      <div className="section-meta-tag">CAMPUS VOICES</div>
-      <div className="page-header">
-        <div>
-          <h2 className="page-title">
-            <span>แบบสอบถามทั้งหมด</span>
-            <span className="title-count-badge">{counts.total}</span>
-          </h2>
-          <p className="page-desc">
-            ร่วมส่งเสียงสะท้อนเพื่อพัฒนาคุณภาพชีวิต การเรียนรู้ และสิ่งอำนวยความสะดวกในมหาวิทยาลัย
-          </p>
-        </div>
-      </div>
+      <div className="cozy-room-layout">
+        {/* Left Cozy Sidebar: Interactive Day/Night Window + Student Profile Card */}
+        <aside className="room-sidebar" aria-label="Room window and profile">
+          <CozyWindow />
+          <StudentProfileCardView config={savedCard} compact showEditLink />
+        </aside>
 
-      {/* Search and Sort Row */}
-      <div className="controls-row">
-        <div className="search-input-wrapper">
-          <SearchIcon />
-          <input
-            type="text"
-            className="search-input"
-            placeholder="ค้นหาแบบสอบถามที่สนใจ..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-          <span className="search-shortcut-pill">/</span>
-        </div>
-
-        <div className="sort-dropdown">
-          <span>เรียงตาม</span>
-          <span className="value">ล่าสุด</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </div>
-      </div>
-
-      {/* Tabs Bar */}
-      <div className="tabs-bar">
-        <div className="tabs-group">
-          <button
-            type="button"
-            className={`tab-btn ${filterAnswered === 'ALL' ? 'active' : ''}`}
-            onClick={() => setFilterAnswered('ALL')}
-          >
-            <span>ทั้งหมด</span>
-            <span className="tab-pill">{counts.total}</span>
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${filterAnswered === 'UNANSWERED' ? 'active' : ''}`}
-            onClick={() => setFilterAnswered('UNANSWERED')}
-          >
-            <span>ยังไม่ได้ตอบ</span>
-            <span className="tab-pill">{counts.unanswered}</span>
-          </button>
-          <button
-            type="button"
-            className={`tab-btn ${filterAnswered === 'ANSWERED' ? 'active' : ''}`}
-            onClick={() => setFilterAnswered('ANSWERED')}
-          >
-            <span>ตอบแล้ว</span>
-            <span className="tab-pill">{counts.answered}</span>
-          </button>
-        </div>
-        <div className="tabs-total-count">
-          {filteredSurveys.length} แบบสอบถาม
-        </div>
-      </div>
-
-      {error && <div className="alert-error">{error}</div>}
-
-      {loading ? (
-        <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          กำลังโหลดรายการแบบสอบถาม...
-        </div>
-      ) : filteredSurveys.length === 0 ? (
-        <div className="empty-state">
-          <CandyJarIllustration />
-          <div className="empty-state-title">ไม่พบแบบสอบถามในขณะนี้</div>
-          <div className="empty-state-text">
-            {surveys.length === 0
-              ? 'ขณะนี้ยังไม่มีแบบสอบถามที่เปิดรับคำตอบ กรุณากลับมาตรวจสอบใหม่อีกครั้ง'
-              : 'ลองปรับคำค้นหาหรือตัวกรองการตอบแบบสอบถาม'}
-          </div>
-        </div>
-      ) : (
-        filteredSurveys.map((s) => {
-          const category = getSurveyCategory(s.title, s.description);
-          return (
-            <div className="card" key={s.id} data-testid={`respondent-survey-${s.id}`}>
-              <div className="survey-card-layout">
-                {/* Left section: Icon + Info */}
-                <div className="survey-card-left">
-                  <div className={`category-icon-circle ${category.circleColor}`}>
-                    {category.icon}
-                  </div>
-                  <div className="survey-details">
-                    <h3 className="survey-title-text">{s.title}</h3>
-                    {s.description && (
-                      <p className="survey-desc-text">{s.description}</p>
-                    )}
-                    <div className="survey-meta-row">
-                      <span
-                        className={`badge ${s.answered ? 'badge-published' : 'badge-draft'}`}
-                        data-testid={`answered-badge-${s.id}`}
-                      >
-                        {s.answered ? 'ตอบแล้ว' : 'ยังไม่ได้ตอบ'}
-                      </span>
-                      <span className="meta-dot">•</span>
-                      <span>{s.questionCount} คำถาม</span>
-                      <span className="meta-dot">•</span>
-                      <span className="badge badge-role" style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem' }}>
-                        {s.mode === 'ANONYMOUS' ? 'ไม่ระบุชื่อ' : 'ระบุตัวตน'}
-                      </span>
-                      {s.closesAt && (
-                        <>
-                          <span className="meta-dot">•</span>
-                          <span
-                            className={`badge ${s.isExpired ? 'badge-closed' : 'badge-role'}`}
-                            style={{ fontSize: '0.72rem', padding: '0.1rem 0.45rem' }}
-                            data-testid={`respondent-deadline-${s.id}`}
-                          >
-                            {s.isExpired
-                              ? 'หมดเวลารับคำตอบแล้ว'
-                              : `ปิดรับคำตอบ: ${formatSurveyDeadline(s.closesAt)}`}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right section: Action Buttons */}
-                <div className="card-actions-group">
-                  {!s.answered ? (
-                    <Link
-                      to={`/surveys/${s.id}`}
-                      className={s.isExpired || s.status === 'CLOSED' ? 'btn btn-outline' : 'btn-primary-create'}
-                      data-testid={`take-survey-link-${s.id}`}
-                    >
-                      {s.isExpired ? 'หมดเวลาแล้ว' : s.status === 'CLOSED' ? 'ปิดรับคำตอบแล้ว' : 'ทำแบบสอบถาม'}
-                    </Link>
-                  ) : (
-                    <>
-                      {s.responseId && (
-                        <Link
-                          to={`/responses/${s.responseId}`}
-                          className="summary-btn"
-                          data-testid={`view-response-link-${s.id}`}
-                        >
-                          ดูคำตอบที่ส่งแล้ว
-                        </Link>
-                      )}
-                      <Link
-                        to={`/surveys/${s.id}`}
-                        className="icon-action-btn"
-                        data-testid={`revisit-survey-link-${s.id}`}
-                        title="ดูหน้ารายละเอียด"
-                      >
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                          <circle cx="12" cy="12" r="3" />
-                        </svg>
-                      </Link>
-                    </>
-                  )}
-                </div>
-              </div>
+        {/* Main Centerpiece: Wooden Corkboard with Pinned Pastel Notices */}
+        <main className="room-main">
+          {urgentReminders.length > 0 && (
+            <div
+              data-testid="in-app-24h-reminder"
+              role="status"
+              style={{
+                marginBottom: '0.85rem',
+                padding: '0.65rem 1rem',
+                borderRadius: '14px',
+                background: 'linear-gradient(135deg, #fff5d6 0%, #ffe6ef 100%)',
+                border: '1px solid #f4a6c7',
+                color: '#5a2d42',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.5rem',
+              }}
+            >
+              <span>
+                {lang === 'th'
+                  ? `⚠️ แบบสอบถาม "${urgentReminders[0].title}" จะปิดรับคำตอบใน ${formatRemainingHoursMinutes(
+                      urgentReminders[0].remainingMs,
+                      'th'
+                    )} — ตอบได้เลย`
+                  : `⚠️ "${urgentReminders[0].title}" closes in ${formatRemainingHoursMinutes(
+                      urgentReminders[0].remainingMs,
+                      'en'
+                    )} — answer now`}
+              </span>
+              <Link
+                to={`/surveys/${urgentReminders[0].id}`}
+                className="btn btn-primary"
+                style={{ fontSize: '0.82rem', padding: '0.32rem 0.85rem' }}
+                data-testid={`reminder-cta-${urgentReminders[0].id}`}
+              >
+                {lang === 'th' ? 'ตอบเลย →' : 'Answer now →'}
+              </Link>
             </div>
-          );
-        })
-      )}
+          )}
+          <NoticeBoard
+            surveys={surveys}
+            loading={loading}
+            error={error}
+            userDepartment={user?.department ?? null}
+          />
+        </main>
+      </div>
 
-      {/* Sweet Footer Note */}
-      <div className="sweet-footer">ความคิดเห็นของเธอมีความหมายเสมอ ♡ 🍬</div>
+      <div className="sweet-footer">{t('footerNote')}</div>
     </div>
   );
 };
@@ -1428,9 +1966,10 @@ const TakeSurveyPage: React.FC = () => {
   const [survey, setSurvey] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Record<string, { optionId?: string; ratingValue?: number }>>(
-    {}
-  );
+  const [answers, setAnswers] = useState<
+    Record<string, { optionId?: string; selectedOptionIds?: string[]; ratingValue?: number; textValue?: string }>
+  >({});
+  const { t, localizeSampleText } = useLanguage();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<any | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -1453,7 +1992,9 @@ const TakeSurveyPage: React.FC = () => {
       const payloadAnswers = Object.entries(answers).map(([questionId, val]) => ({
         questionId,
         optionId: val.optionId ?? null,
+        selectedOptionIds: val.selectedOptionIds ?? [],
         ratingValue: val.ratingValue ?? null,
+        textValue: val.textValue ?? null,
       }));
 
       const res = await apiRequest<any>(`/api/surveys/${id}/responses`, {
@@ -1565,8 +2106,8 @@ const TakeSurveyPage: React.FC = () => {
             style={{ textAlign: 'center', padding: '1.75rem' }}
           >
             <h3 style={{ margin: '0 0 0.4rem 0', fontSize: '1.2rem' }}>{lockState.title}</h3>
-            <p style={{ margin: '0 0 1.15rem 0', fontSize: '0.92rem' }}>{lockState.description}</p>
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <p style={{ margin: '0 0 1rem 0' }}>{lockState.description}</p>
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
               {lockState.responseId && (
                 <Link
                   to={`/responses/${lockState.responseId}`}
@@ -1649,6 +2190,61 @@ const TakeSurveyPage: React.FC = () => {
                     </div>
                   )}
 
+                  {q.type === 'MULTIPLE_CHOICE' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                      {q.options?.map((opt: any, optIdx: number) => {
+                        const selectedList = currentVal?.selectedOptionIds ?? [];
+                        const isChecked = selectedList.includes(opt.id);
+                        return (
+                          <label
+                            key={opt.id}
+                            className={`choice-option-label ${isChecked ? 'selected' : ''}`}
+                            data-testid={`mc-option-label-${qIdx}-${optIdx}`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {
+                                const next = isChecked
+                                  ? selectedList.filter((x) => x !== opt.id)
+                                  : [...selectedList, opt.id];
+                                setAnswers((prev) => ({
+                                  ...prev,
+                                  [q.id]: { selectedOptionIds: next },
+                                }));
+                              }}
+                              data-testid={`checkbox-q${qIdx}-opt${optIdx}`}
+                              style={{ accentColor: '#f43f5e', transform: 'scale(1.15)' }}
+                            />
+                            <span style={{ fontSize: '0.94rem' }}>{opt.text}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {q.type === 'SHORT_TEXT' && (
+                    <div>
+                      <textarea
+                        className="textarea"
+                        rows={3}
+                        maxLength={1000}
+                        value={currentVal?.textValue || ''}
+                        onChange={(e) =>
+                          setAnswers((prev) => ({
+                            ...prev,
+                            [q.id]: { textValue: e.target.value },
+                          }))
+                        }
+                        placeholder="พิมพ์คำตอบของคุณที่นี่ (สูงสุด 1,000 ตัวอักษร)"
+                        data-testid={`short-text-q${qIdx}`}
+                      />
+                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'right', marginTop: '0.25rem' }}>
+                        {(currentVal?.textValue || '').length} / 1000
+                      </div>
+                    </div>
+                  )}
+
                   {q.type === 'RATING' && (
                     <div>
                       <div className="rating-group">
@@ -1699,6 +2295,22 @@ const TakeSurveyPage: React.FC = () => {
                         <span>★ 5: มากที่สุด / ดีเยี่ยม</span>
                       </div>
                     </div>
+                  )}
+
+                  {q.type === 'SHORT_TEXT' && (
+                    <textarea
+                      className="textarea"
+                      rows={3}
+                      placeholder={t('textAnswerPlaceholder')}
+                      value={currentVal?.textValue || ''}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [q.id]: { textValue: e.target.value },
+                        }))
+                      }
+                      data-testid={`text-q${qIdx}`}
+                    />
                   )}
                 </div>
               );
@@ -1809,7 +2421,20 @@ const ResponseDetailPage: React.FC = () => {
                     fontSize: '0.92rem',
                   }}
                 >
-                  {ans.option ? ans.option.text : ans.ratingValue !== null ? `${ans.ratingValue} / 5 คะแนน` : '-'}
+                  {ans.option
+                    ? ans.option.text
+                    : Array.isArray(ans.selectedOptionIds) && ans.selectedOptionIds.length > 0
+                    ? ans.selectedOptionIds
+                        .map((optId: string) => {
+                          const found = ans.question?.options?.find((o: any) => o.id === optId);
+                          return found ? found.text : optId;
+                        })
+                        .join(', ')
+                    : ans.ratingValue !== null && ans.ratingValue !== undefined
+                    ? `${ans.ratingValue} / 5 คะแนน`
+                    : ans.textValue
+                    ? ans.textValue
+                    : '-'}
                 </span>
               </div>
             </div>
@@ -1834,6 +2459,40 @@ const SurveySummaryPage: React.FC = () => {
   const [summary, setSummary] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingType, setExportingType] = useState<'summary' | 'raw' | null>(null);
+
+  const handleExportCsv = async (type: 'summary' | 'raw') => {
+    if (!id) return;
+    setExportError(null);
+    setExportingType(type);
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${apiBase}/api/surveys/${id}/export?type=${type}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        throw new Error('Export failed');
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename="?([^"]+)"?/);
+      const filename = match ? match[1] : `pollipop-survey-${id}-${type}.csv`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError('Export failed — please try again.');
+    } finally {
+      setExportingType(null);
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -1901,6 +2560,33 @@ const SurveySummaryPage: React.FC = () => {
         </div>
       </div>
 
+      <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <button
+          type="button"
+          className="btn btn-outline"
+          data-testid="export-summary-csv-btn"
+          disabled={exportingType !== null}
+          onClick={() => handleExportCsv('summary')}
+        >
+          {exportingType === 'summary' ? 'Exporting...' : 'Export Summary CSV'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline"
+          data-testid="export-raw-csv-btn"
+          disabled={exportingType !== null}
+          onClick={() => handleExportCsv('raw')}
+        >
+          {exportingType === 'raw' ? 'Exporting...' : 'Export Raw CSV'}
+        </button>
+      </div>
+
+      {exportError && (
+        <div className="alert alert-error" data-testid="export-csv-error" style={{ marginBottom: '1rem' }}>
+          {exportError}
+        </div>
+      )}
+
       {summary.questions?.map((q: any, qIdx: number) => (
         <div className="card" key={q.questionId} style={{ marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -1912,8 +2598,16 @@ const SurveySummaryPage: React.FC = () => {
             </span>
           </div>
 
-          {(q.type === 'SINGLE_CHOICE' || q.questionType === 'SINGLE_CHOICE') && (
+          {(q.type === 'SINGLE_CHOICE' ||
+            q.questionType === 'SINGLE_CHOICE' ||
+            q.type === 'MULTIPLE_CHOICE' ||
+            q.questionType === 'MULTIPLE_CHOICE') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {(q.type === 'MULTIPLE_CHOICE' || q.multiple_select) && (
+                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Select all that apply (ผลรวมเปอร์เซ็นต์อาจเกิน 100%)
+                </div>
+              )}
               {q.options?.map((opt: any) => {
                 const pct = typeof opt.percentage === 'number' ? opt.percentage : 0;
                 return (
@@ -1925,11 +2619,34 @@ const SurveySummaryPage: React.FC = () => {
                       </span>
                     </div>
                     <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${pct}%` }} />
+                      <div className="progress-fill" style={{ width: `${Math.min(100, pct)}%` }} />
                     </div>
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {(q.type === 'SHORT_TEXT' || q.questionType === 'SHORT_TEXT') && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }} data-testid={`short-text-summary-${qIdx}`}>
+              {!q.shortTextAnswers || q.shortTextAnswers.length === 0 ? (
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>ยังไม่มีคำตอบข้อความ</div>
+              ) : (
+                q.shortTextAnswers.map((item: { text: string }, aIdx: number) => (
+                  <div
+                    key={aIdx}
+                    style={{
+                      background: '#f8fafc',
+                      padding: '0.65rem 0.9rem',
+                      borderRadius: 'var(--radius-md)',
+                      fontSize: '0.92rem',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {item.text}
+                  </div>
+                ))
+              )}
             </div>
           )}
 
@@ -2025,6 +2742,12 @@ const ProtectedRoute: React.FC<{
   return <>{children}</>;
 };
 
+const ProfilePageWrapper: React.FC = () => {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  return <StudentProfileEditorPage user={user} />;
+};
+
 // ---------------------------------------------------------------------------
 // Main App Component & Router
 // ---------------------------------------------------------------------------
@@ -2034,6 +2757,14 @@ export const App: React.FC = () => {
       <Navbar />
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePageWrapper />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Owner Routes */}
         <Route
@@ -2049,6 +2780,14 @@ export const App: React.FC = () => {
           element={
             <ProtectedRoute allowedRole="OWNER">
               <CreateSurveyPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/surveys/:id/edit"
+          element={
+            <ProtectedRoute allowedRole="OWNER">
+              <EditSurveyPage />
             </ProtectedRoute>
           }
         />

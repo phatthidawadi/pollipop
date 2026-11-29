@@ -1,7 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { requireAuth, requireRole, setNoStoreHeaders } from '../auth';
-import { createSurveySchema, formatZodError, isSurveyExpired } from '../validation';
+import { createSurveySchema, updateSurveySchema, normalizeTargetDepartment, formatZodError, isSurveyExpired } from '../validation';
+import { buildSummaryCsv, buildRawCsv } from '../csvBuilder';
 import { submitSurveyResponseHandler } from './response.routes';
 import { calculateSurveySummary } from '../summary';
 
@@ -22,9 +23,10 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
     });
   }
 
-  const { title, description, mode, closesAt, questions } = parsed.data;
+  const { title, description, mode, targetDepartment, closesAt, questions } = parsed.data;
   const ownerId = req.user!.id;
   const parsedClosesAt = closesAt ? new Date(closesAt) : null;
+  const normalizedDept = normalizeTargetDepartment(targetDepartment);
 
   try {
     const survey = await prisma.$transaction(async (tx) => {
@@ -34,6 +36,7 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
           description: description || null,
           mode: mode || 'IDENTIFIED',
           status: 'DRAFT',
+          targetDepartment: normalizedDept,
           closesAt: parsedClosesAt,
           ownerId,
         },
@@ -51,7 +54,7 @@ surveyRouter.post('/', requireAuth, requireRole('OWNER'), async (req: Request, r
           },
         });
 
-        if (q.type === 'SINGLE_CHOICE' && q.options && q.options.length > 0) {
+        if ((q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && q.options && q.options.length > 0) {
           for (let optIdx = 0; optIdx < q.options.length; optIdx++) {
             await tx.choiceOption.create({
               data: {
@@ -113,6 +116,7 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
         description: s.description,
         status: s.status,
         mode: s.mode,
+        targetDepartment: s.targetDepartment,
         closesAt: s.closesAt,
         isExpired: isSurveyExpired(s.closesAt),
         createdAt: s.createdAt,
@@ -122,9 +126,12 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
 
       return res.status(200).json(result);
     } else {
-      // RESPONDENT: PUBLISHED and CLOSED surveys with participation annotation (AC-18 / DEC-06)
+      // RESPONDENT: PUBLISHED and CLOSED surveys matching department eligibility (AC-18, AC-51 / F-07)
       const surveys = await prisma.survey.findMany({
-        where: { status: { in: ['PUBLISHED', 'CLOSED'] } },
+        where: {
+          status: { in: ['PUBLISHED', 'CLOSED'] },
+          OR: [{ targetDepartment: null }, { targetDepartment: currentUser.department }],
+        },
         include: {
           _count: {
             select: { questions: true },
@@ -150,6 +157,7 @@ surveyRouter.get('/', requireAuth, async (req: Request, res: Response) => {
           description: s.description,
           status: s.status,
           mode: s.mode,
+          targetDepartment: s.targetDepartment,
           closesAt: s.closesAt,
           isExpired: isSurveyExpired(s.closesAt),
           createdAt: s.createdAt,
@@ -224,6 +232,16 @@ surveyRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
         });
       }
 
+      // F-07 (AC-52): Department eligibility guard
+      if (survey.targetDepartment && survey.targetDepartment !== currentUser.department) {
+        return res.status(403).json({
+          error: {
+            code: 'DEPARTMENT_INELIGIBLE',
+            message: 'แบบสอบถามนี้จำกัดสิทธิ์เฉพาะภาควิชาที่กำหนดเท่านั้น',
+          },
+        });
+      }
+
       // Annotate respondent participation & own responseId (DEF-P-02 / Issue #51, preserves AC-36)
       const [participation, ownResponse] = await Promise.all([
         prisma.surveyParticipation.findFirst({
@@ -250,6 +268,103 @@ surveyRouter.get('/:id', requireAuth, async (req: Request, res: Response) => {
         code: 'INTERNAL_SERVER_ERROR',
         message: 'เกิดข้อผิดพลาดในการดึงรายละเอียดแบบสอบถาม',
       },
+    });
+  }
+});
+
+// F-05: PUT /api/surveys/:id — Edit Draft Survey (AC-43–AC-46 / TEST-45–TEST-48)
+surveyRouter.put('/:id', requireAuth, requireRole('OWNER'), async (req: Request, res: Response) => {
+  setNoStoreHeaders(res);
+  const { id } = req.params;
+  const currentUser = req.user!;
+
+  const parsed = updateSurveySchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'ข้อมูลการแก้ไขแบบสอบถามไม่ถูกต้อง',
+        details: formatZodError(parsed.error),
+      },
+    });
+  }
+
+  const { title, description, mode, targetDepartment, closesAt, questions } = parsed.data;
+
+  try {
+    const survey = await prisma.survey.findUnique({ where: { id } });
+
+    if (!survey) {
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'ไม่พบแบบสอบถามที่ระบุ' } });
+    }
+
+    if (survey.ownerId !== currentUser.id) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'คุณไม่มีสิทธิ์แก้ไขแบบสอบถามนี้' } });
+    }
+
+    if (survey.status !== 'DRAFT') {
+      return res.status(409).json({
+        error: { code: 'SURVEY_NOT_DRAFT', message: 'สามารถแก้ไขได้เฉพาะแบบสอบถามที่อยู่ในสถานะฉบับร่าง (DRAFT) เท่านั้น' },
+      });
+    }
+
+    const parsedClosesAt = closesAt ? new Date(closesAt) : null;
+    const normalizedDept = normalizeTargetDepartment(targetDepartment);
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.survey.update({
+        where: { id },
+        data: {
+          title,
+          description: description ?? null,
+          mode: mode ?? 'IDENTIFIED',
+          targetDepartment: normalizedDept,
+          closesAt: parsedClosesAt,
+        },
+      });
+
+      await tx.question.deleteMany({ where: { surveyId: id } });
+
+      for (let qIdx = 0; qIdx < questions.length; qIdx++) {
+        const q = questions[qIdx];
+        const createdQuestion = await tx.question.create({
+          data: {
+            surveyId: id,
+            text: q.text,
+            type: q.type,
+            required: q.required ?? true,
+            orderIndex: qIdx,
+          },
+        });
+
+        if ((q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && q.options && q.options.length > 0) {
+          for (let optIdx = 0; optIdx < q.options.length; optIdx++) {
+            await tx.choiceOption.create({
+              data: { questionId: createdQuestion.id, text: q.options[optIdx], orderIndex: optIdx },
+            });
+          }
+        }
+      }
+
+      return tx.survey.findUnique({
+        where: { id },
+        include: {
+          questions: {
+            include: { options: { orderBy: { orderIndex: 'asc' } } },
+            orderBy: { orderIndex: 'asc' },
+          },
+        },
+      });
+    });
+
+    return res.status(200).json({
+      ...updated,
+      isExpired: isSurveyExpired(updated?.closesAt),
+    });
+  } catch (error) {
+    console.error('Failed to update survey:', error);
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'เกิดข้อผิดพลาดในการแก้ไขแบบสอบถาม' },
     });
   }
 });
@@ -452,6 +567,109 @@ surveyRouter.get('/:id/summary', requireAuth, requireRole('OWNER'), async (req: 
       error: {
         code: 'INTERNAL_SERVER_ERROR',
         message: 'เกิดข้อผิดพลาดในการดึงผลสรุปของแบบสอบถาม',
+      },
+    });
+  }
+});
+
+// F-08: GET /api/surveys/:id/export?type=summary|raw (AC-57..AC-62 / TEST-59..TEST-64)
+surveyRouter.get('/:id/export', requireAuth, requireRole('OWNER'), async (req: Request, res: Response) => {
+  setNoStoreHeaders(res);
+  const { id } = req.params;
+  const currentUser = req.user!;
+  const exportType = req.query.type;
+
+  if (exportType !== 'summary' && exportType !== 'raw') {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'กรุณาระบุพารามิเตอร์ type เป็น summary หรือ raw เท่านั้น',
+      },
+    });
+  }
+
+  try {
+    const survey = await prisma.survey.findUnique({
+      where: { id },
+      include: {
+        questions: {
+          include: {
+            options: { orderBy: { orderIndex: 'asc' } },
+          },
+          orderBy: { orderIndex: 'asc' },
+        },
+        responses: {
+          include: {
+            answers: true,
+            respondent: {
+              select: { id: true, email: true, name: true },
+            },
+          },
+          orderBy: { submittedAt: 'asc' },
+        },
+      },
+    });
+
+    if (!survey) {
+      return res.status(404).json({
+        error: {
+          code: 'NOT_FOUND',
+          message: 'ไม่พบแบบสอบถามที่ระบุ',
+        },
+      });
+    }
+
+    if (survey.ownerId !== currentUser.id) {
+      return res.status(403).json({
+        error: {
+          code: 'FORBIDDEN',
+          message: 'คุณไม่มีสิทธิ์ส่งออกข้อมูลแบบสอบถามนี้',
+        },
+      });
+    }
+
+    const csvData = {
+      id: survey.id,
+      title: survey.title,
+      mode: survey.mode,
+      questions: survey.questions.map((q) => ({
+        id: q.id,
+        text: q.text,
+        type: q.type,
+        options: q.options.map((o) => ({ id: o.id, text: o.text })),
+      })),
+      responses: survey.responses.map((r) => ({
+        id: r.id,
+        submittedAt: r.submittedAt,
+        respondentId: r.respondentId,
+        respondentEmail: r.respondent?.email ?? null,
+        respondentName: r.respondent?.name ?? null,
+        answers: r.answers.map((a) => ({
+          questionId: a.questionId,
+          optionId: a.optionId,
+          ratingValue: a.ratingValue,
+          textValue: a.textValue,
+          selectedOptionIds: (a as { selectedOptionIds?: string[] }).selectedOptionIds ?? [],
+        })),
+      })),
+    };
+
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const result =
+      exportType === 'summary'
+        ? buildSummaryCsv(csvData, survey.id, dateStr)
+        : buildRawCsv(csvData, survey.id, dateStr);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    return res.status(200).send(result.content);
+  } catch (error) {
+    console.error('Failed to export survey CSV:', error);
+    return res.status(500).json({
+      error: {
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'เกิดข้อผิดพลาดในการส่งออกไฟล์ CSV',
       },
     });
   }

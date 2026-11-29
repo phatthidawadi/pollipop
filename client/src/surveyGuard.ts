@@ -59,3 +59,18 @@ export function getTakeSurveyLockState(survey: TakeSurveyGuardInput | null | und
 
   return { locked: false, reason: null, title: null, description: null, responseId: null };
 }
+
+export interface EditSurveyLockState {
+  canEdit: boolean;
+  lockNotice: string | null;
+}
+
+export function getEditSurveyLockState(status: string | null | undefined): EditSurveyLockState {
+  if (status === 'DRAFT') {
+    return { canEdit: true, lockNotice: null };
+  }
+  return {
+    canEdit: false,
+    lockNotice: `Only draft surveys can be edited. (แบบสอบถามสถานะ ${status || 'UNKNOWN'} ไม่สามารถแก้ไขได้)`,
+  };
+}

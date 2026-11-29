@@ -39,10 +39,10 @@ export const questionInputSchema = z
       .trim()
       .min(1, 'ข้อความคำถามต้องไม่ว่างเปล่า')
       .max(500, 'ข้อความคำถามต้องมีความยาวไม่เกิน 500 ตัวอักษร'),
-    type: z.enum(['SINGLE_CHOICE', 'RATING'], {
+    type: z.enum(['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'RATING', 'SHORT_TEXT'], {
       required_error: 'กรุณาระบุประเภทคำถาม',
-      invalid_type_error: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE หรือ RATING เท่านั้น',
-      message: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE หรือ RATING เท่านั้น',
+      invalid_type_error: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE, MULTIPLE_CHOICE, RATING หรือ SHORT_TEXT เท่านั้น',
+      message: 'ประเภทคำถามต้องเป็น SINGLE_CHOICE, MULTIPLE_CHOICE, RATING หรือ SHORT_TEXT เท่านั้น',
     }),
     required: z
       .boolean({
@@ -64,18 +64,18 @@ export const questionInputSchema = z
       .optional(),
   })
   .superRefine((q, ctx) => {
-    if (q.type === 'SINGLE_CHOICE') {
+    if (q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') {
       if (!q.options || q.options.length < 2) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['options'],
-          message: 'คำถามแบบตัวเลือกเดียวต้องมีตัวเลือกอย่างน้อย 2 ตัวเลือก',
+          message: 'คำถามแบบตัวเลือกต้องมีตัวเลือกอย่างน้อย 2 ตัวเลือก',
         });
       } else if (q.options.length > 10) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['options'],
-          message: 'คำถามแบบตัวเลือกเดียวมีตัวเลือกได้ไม่เกิน 10 ตัวเลือก',
+          message: 'คำถามแบบตัวเลือกมีตัวเลือกได้ไม่เกิน 10 ตัวเลือก',
         });
       }
     }
@@ -152,6 +152,7 @@ export const createSurveySchema = z.object({
     })
     .optional()
     .default('IDENTIFIED'),
+  targetDepartment: z.string().trim().max(100).nullable().optional(),
   closesAt: z
     .union([z.string(), z.null()], {
       invalid_type_error: 'วันเวลาปิดรับคำตอบต้องเป็นข้อความ ISO-8601 หรือ null',
@@ -191,6 +192,67 @@ export const createSurveySchema = z.object({
     .max(50, 'แบบสอบถามมีคำถามได้ไม่เกิน 50 ข้อ'),
 });
 
+export function normalizeTargetDepartment(val: string | null | undefined): string | null {
+  if (val === undefined || val === null) return null;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.toUpperCase() === 'ALL') return null;
+  return trimmed;
+}
+
+// F-05: updateSurveySchema — PUT /api/surveys/:id (AC-43–AC-46)
+export const updateSurveySchema = z.object({
+  title: z
+    .string({
+      required_error: 'กรุณากรอกชื่อแบบสอบถาม',
+      invalid_type_error: 'ชื่อแบบสอบถามต้องเป็นตัวอักษร',
+    })
+    .trim()
+    .min(1, 'ชื่อแบบสอบถามต้องมีความยาวอย่างน้อย 1 ตัวอักษร')
+    .max(200, 'ชื่อแบบสอบถามต้องมีความยาวไม่เกิน 200 ตัวอักษร'),
+  description: z
+    .string({ invalid_type_error: 'คำอธิบายต้องเป็นตัวอักษร' })
+    .trim()
+    .max(1000, 'คำอธิบายต้องมีความยาวไม่เกิน 1000 ตัวอักษร')
+    .nullable()
+    .optional(),
+  mode: z
+    .enum(['IDENTIFIED', 'ANONYMOUS'], {
+      invalid_type_error: 'โหมดแบบสอบถามต้องเป็น IDENTIFIED หรือ ANONYMOUS',
+      message: 'โหมดแบบสอบถามต้องเป็น IDENTIFIED หรือ ANONYMOUS',
+    })
+    .optional()
+    .default('IDENTIFIED'),
+  targetDepartment: z.string().trim().max(100).nullable().optional(),
+  closesAt: z
+    .union([z.string(), z.null()], {
+      invalid_type_error: 'วันเวลาปิดรับคำตอบต้องเป็นข้อความ ISO-8601 หรือ null',
+    })
+    .optional()
+    .superRefine((val, ctx) => {
+      if (val === undefined || val === null) return;
+      const trimmed = val.trim();
+      if (!trimmed) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'รูปแบบวันเวลาปิดรับคำตอบไม่ถูกต้อง (ต้องเป็น ISO-8601)' });
+        return;
+      }
+      const parsedMs = parseStrictIso8601Timestamp(trimmed);
+      if (parsedMs === null) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'รูปแบบวันเวลาปิดรับคำตอบไม่ถูกต้อง (ต้องเป็น ISO-8601 ที่ถูกต้องตามปฏิทิน)' });
+        return;
+      }
+      if (parsedMs <= Date.now()) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'วันเวลาปิดรับคำตอบต้องเป็นเวลาในอนาคต' });
+      }
+    }),
+  questions: z
+    .array(questionInputSchema, {
+      required_error: 'กรุณาเพิ่มคำถามอย่างน้อย 1 ข้อ',
+      invalid_type_error: 'รายการคำถามต้องเป็น Array',
+    })
+    .min(1, 'แบบสอบถามต้องมีคำถามอย่างน้อย 1 ข้อ')
+    .max(50, 'แบบสอบถามมีคำถามได้ไม่เกิน 50 ข้อ'),
+});
+
 export const submitResponsePayloadSchema = z.object({
   answers: z.array(
     z.object({
@@ -200,7 +262,9 @@ export const submitResponsePayloadSchema = z.object({
         })
         .min(1, 'กรุณาระบุรหัสคำถาม (questionId)'),
       optionId: z.string().nullable().optional(),
+      selectedOptionIds: z.array(z.string()).nullable().optional(),
       ratingValue: z.number().nullable().optional(),
+      textValue: z.string().nullable().optional(),
     }),
     {
       required_error: 'กรุณาส่งรายการคำตอบ (answers)',
@@ -220,18 +284,32 @@ export interface SurveyQuestionWithOptions {
 export interface NormalizedAnswerInput {
   questionId: string;
   optionId: string | null;
+  selectedOptionIds: string[];
   ratingValue: number | null;
+  textValue: string | null;
 }
 
 export function validateAnswersAgainstQuestions(
   questions: SurveyQuestionWithOptions[],
-  rawAnswers: { questionId: string; optionId?: string | null; ratingValue?: number | null }[]
+  rawAnswers: {
+    questionId: string;
+    optionId?: string | null;
+    selectedOptionIds?: string[] | null;
+    ratingValue?: number | null;
+    textValue?: string | null;
+  }[]
 ): { valid: true; normalizedAnswers: NormalizedAnswerInput[] } | { valid: false; details: ValidationErrorDetail[] } {
   const details: ValidationErrorDetail[] = [];
   const questionMap = new Map(questions.map((q) => [q.id, q]));
   const answerByQuestionId = new Map<
     string,
-    { index: number; optionId?: string | null; ratingValue?: number | null }
+    {
+      index: number;
+      optionId?: string | null;
+      selectedOptionIds?: string[] | null;
+      ratingValue?: number | null;
+      textValue?: string | null;
+    }
   >();
 
   rawAnswers.forEach((ans, idx) => {
@@ -258,16 +336,19 @@ export function validateAnswersAgainstQuestions(
   for (const q of questions) {
     const submitted = answerByQuestionId.get(q.id);
     const hasOption = submitted?.optionId !== undefined && submitted?.optionId !== null && submitted?.optionId !== '';
+    const hasSelectedOptions = Array.isArray(submitted?.selectedOptionIds) && submitted.selectedOptionIds.length > 0;
     const hasRating = submitted?.ratingValue !== undefined && submitted?.ratingValue !== null;
+    const trimmedText = typeof submitted?.textValue === 'string' ? submitted.textValue.trim() : '';
+    const hasText = trimmedText.length > 0;
 
-    if (!hasOption && !hasRating) {
+    if (!hasOption && !hasSelectedOptions && !hasRating && !hasText) {
       if (q.required) {
         details.push({
           field: submitted ? `answers.${submitted.index}` : `questions.${q.id}`,
           message: `กรุณาตอบคำถามข้อบังคับ: "${q.text}"`,
         });
       }
-      // For required: false, skipping or sending null is allowed (BR-09 / DEC-04)
+      // For required: false, skipping or sending null/empty/whitespace is allowed (BR-09 / AC-26 / F-07)
       continue;
     }
 
@@ -290,7 +371,35 @@ export function validateAnswersAgainstQuestions(
       normalizedAnswers.push({
         questionId: q.id,
         optionId: submitted.optionId,
+        selectedOptionIds: [],
         ratingValue: null,
+        textValue: null,
+      });
+    } else if (q.type === 'MULTIPLE_CHOICE') {
+      if (!hasSelectedOptions || !Array.isArray(submitted?.selectedOptionIds)) {
+        details.push({
+          field: `answers.${submitted?.index ?? 0}.selectedOptionIds`,
+          message: 'กรุณาเลือกตัวเลือกอย่างน้อย 1 ตัวเลือกสำหรับคำถามแบบหลายตัวเลือก',
+        });
+        continue;
+      }
+      const validOptionIds = new Set(q.options.map((opt) => opt.id));
+      const invalidOpt = submitted.selectedOptionIds.find((optId) => !validOptionIds.has(optId));
+      if (invalidOpt) {
+        details.push({
+          field: `answers.${submitted.index}.selectedOptionIds`,
+          message: 'ตัวเลือกที่ระบุไม่ตรงกับคำถามข้อนี้',
+        });
+        continue;
+      }
+      // Deduplicate repeated optionIds per F-07 contracts v1.1
+      const deduped = Array.from(new Set(submitted.selectedOptionIds));
+      normalizedAnswers.push({
+        questionId: q.id,
+        optionId: null,
+        selectedOptionIds: deduped,
+        ratingValue: null,
+        textValue: null,
       });
     } else if (q.type === 'RATING') {
       const rating = submitted?.ratingValue;
@@ -304,7 +413,31 @@ export function validateAnswersAgainstQuestions(
       normalizedAnswers.push({
         questionId: q.id,
         optionId: null,
+        selectedOptionIds: [],
         ratingValue: rating,
+        textValue: null,
+      });
+    } else if (q.type === 'SHORT_TEXT') {
+      if (hasSelectedOptions || hasOption || hasRating || !hasText) {
+        details.push({
+          field: `answers.${submitted?.index ?? 0}.textValue`,
+          message: 'คำถามแบบข้อความสั้นต้องส่งคำตอบเป็น textValue เท่านั้น',
+        });
+        continue;
+      }
+      if (trimmedText.length > 1000) {
+        details.push({
+          field: `answers.${submitted?.index ?? 0}.textValue`,
+          message: 'คำตอบข้อความสั้นต้องมีความยาวไม่เกิน 1,000 ตัวอักษร',
+        });
+        continue;
+      }
+      normalizedAnswers.push({
+        questionId: q.id,
+        optionId: null,
+        selectedOptionIds: [],
+        ratingValue: null,
+        textValue: trimmedText,
       });
     }
   }
