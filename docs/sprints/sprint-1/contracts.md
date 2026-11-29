@@ -96,10 +96,10 @@
     * **For `OWNER`:** Returns `200 OK` with `closesAt` and `isExpired` if owner; returns `403 Forbidden` if owned by another account (`BR-04`).
     * **For `RESPONDENT`:** Returns `404 Not Found` if `DRAFT` (`BR-07`); returns `200 OK` with `closesAt`, `isExpired`, `answered`, and `responseId` (`null` for `ANONYMOUS` per `AC-36`) if `PUBLISHED` or `CLOSED`.
   * `POST /api/surveys/:id/publish` (Role: `OWNER` of the survey)
-    * Transitions state from `DRAFT` $\rightarrow$ `PUBLISHED` (`200 OK`).
+    * Transitions state from `DRAFT` $\rightarrow$ `PUBLISHED` (`200 OK`), returning the updated survey DTO including `closesAt: string | null` and `isExpired: boolean` (`v1.1`).
     * Returns `403 Forbidden` if not owner; returns `409 Conflict` (`INVALID_STATE_TRANSITION`) if not currently in `DRAFT`; returns `409 Conflict` (`SURVEY_DEADLINE_PASSED`, `"ไม่สามารถเผยแพร่แบบสอบถามที่เลยกำหนดเวลาปิดรับคำตอบแล้วได้"`) if `closesAt !== null && now >= closesAt` (`AC-40`, `v1.1`).
   * `POST /api/surveys/:id/close` (Role: `OWNER` of the survey)
-    * Transitions state from `PUBLISHED` $\rightarrow$ `CLOSED` (`200 OK`).
+    * Transitions state from `PUBLISHED` $\rightarrow$ `CLOSED` (`200 OK`), returning the updated survey DTO including `closesAt: string | null` and `isExpired: boolean` (`v1.1`).
     * Returns `403 Forbidden` if not owner; returns `409 Conflict` (`INVALID_STATE_TRANSITION`) if not currently `PUBLISHED`.
 
 ---

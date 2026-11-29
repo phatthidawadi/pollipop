@@ -100,11 +100,11 @@ The following accepted Sprint 1 behaviors (verified in Lab 6 on `fe794183` / `sd
 
 ## 4. Revised Engineering Contract Excerpts (Old `v1.0` vs. New `v1.1`)
 
-The full revised contract is maintained in `docs/sprints/sprint-1/contracts.md` (`v1.1`) and `docs/traceability.md` (`v1.1`). Key assessed differences:
+The full revised contract is maintained consistently across `docs/srs.md` (`v1.1`), `docs/system-sds.md` (`v1.1`), `docs/sprints/sprint-1/contracts.md` (`v1.1`), and `docs/traceability.md` (`v1.1`). Key assessed differences:
 
-### 4.1 `F-02` Creation & Publish (`contracts.md` §2.3)
+### 4.1 `F-02` Creation, Publish & Close (`contracts.md` §2.3)
 - **Old (`v1.0` on `fe794183`):** `POST /api/surveys` accepted `{ title, description, mode, questions }` only; `POST /api/surveys/:id/publish` checked only `ownerId` and `status === 'DRAFT'`.
-- **New (`v1.1` on `lab-7-staging`):** `POST /api/surveys` accepts optional future ISO-8601 `closesAt` (`<= now` or malformed $\rightarrow$ `400 VALIDATION_ERROR`); `POST /api/surveys/:id/publish` additionally rejects `closesAt !== null && now >= closesAt` with `409 SURVEY_DEADLINE_PASSED`; `GET /api/surveys` and `GET /api/surveys/:id` expose `closesAt` and `isExpired`.
+- **New (`v1.1` on `lab-7-staging`):** `POST /api/surveys` accepts optional future ISO-8601 `closesAt` (`<= now` or malformed $\rightarrow$ `400 VALIDATION_ERROR`); `POST /api/surveys/:id/publish` additionally rejects `closesAt !== null && now >= closesAt` with `409 SURVEY_DEADLINE_PASSED`; all survey DTO endpoints (`POST /api/surveys`, `GET /api/surveys`, `GET /api/surveys/:id`, `POST /api/surveys/:id/publish`, `POST /api/surveys/:id/close`) consistently expose `closesAt` and `isExpired`.
 
 ### 4.2 `F-03` Response Submission & UI Guard (`contracts.md` §2.4)
 - **Old (`v1.0` on `fe794183`):** `POST /api/surveys/:id/responses` checked (1) `DRAFT` $\rightarrow$ `404`, (2) `CLOSED` $\rightarrow$ `409 SURVEY_NOT_OPEN`, (3) `ALREADY_SUBMITTED` $\rightarrow$ `409`; `/surveys/:id` locked only on `answered === true` or `status === 'CLOSED'`.
