@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { prisma } from '../prisma';
 import { requireAuth, requireRole, setNoStoreHeaders } from '../auth';
 import { createSurveySchema, updateSurveySchema, normalizeTargetDepartment, formatZodError, isSurveyExpired } from '../validation';
+import { buildSummaryCsv, buildRawCsv } from '../csvBuilder';
 import { submitSurveyResponseHandler } from './response.routes';
 import { calculateSurveySummary } from '../summary';
 
@@ -549,6 +550,109 @@ surveyRouter.get('/:id/summary', requireAuth, requireRole('OWNER'), async (req: 
       error: {
         code: 'INTERNAL_SERVER_ERROR',
         message: 'เกิดข้อผิดพลาดในการดึงผลสรุปของแบบสอบถาม',
+      },
+    });
+  }
+});
+
+// F-08: GET /api/surveys/:id/export?type=summary|raw (AC-57..AC-62 / TEST-59..TEST-64)
+surveyRouter.get('/:id/export', requireAuth, requireRole('OWNER'), async (req: Request, res: Response) => {
+  setNoStoreHeaders(res);
+  const { id } = req.params;
+  const currentUser = req.user!;
+  const exportType = req.query.type;
+
+  if (exportType !== 'summary' && exportType !== 'raw') {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'กรุณาระบุพารามิเตอร์ type เป็น summary หรือ raw เท่านั้น',
+      },
+    });
+  }
+
+  try {
+    const survey = await prisma.survey.findUnique({
+      where: { id },
+      include: {
+        questions: {
+          include: {
+            options: { orderBy: { orderIndex: 'asc' } },
+          },
+          orderBy: { orderIndex: 'asc' },
+        },
+        responses: {
+          include: {
+            answers: true,
+            respondent: {
+              select: { id: true, email: true, name: true },
+            },
+          },
+          orderBy: { submittedAt: 'asc' },
+        },
+      },
+    });
+
+    if (!survey) {
+      return res.status(404).json({
+        error: {
+          code: 'NOT_FOUND',
+          message: 'ไม่พบแบบสอบถามที่ระบุ',
+        },
+      });
+    }
+
+    if (survey.ownerId !== currentUser.id) {
+      return res.status(403).json({
+        error: {
+          code: 'FORBIDDEN',
+          message: 'คุณไม่มีสิทธิ์ส่งออกข้อมูลแบบสอบถามนี้',
+        },
+      });
+    }
+
+    const csvData = {
+      id: survey.id,
+      title: survey.title,
+      mode: survey.mode,
+      questions: survey.questions.map((q) => ({
+        id: q.id,
+        text: q.text,
+        type: q.type,
+        options: q.options.map((o) => ({ id: o.id, text: o.text })),
+      })),
+      responses: survey.responses.map((r) => ({
+        id: r.id,
+        submittedAt: r.submittedAt,
+        respondentId: r.respondentId,
+        respondentEmail: r.respondent?.email ?? null,
+        respondentName: r.respondent?.name ?? null,
+        answers: r.answers.map((a) => ({
+          questionId: a.questionId,
+          optionId: a.optionId,
+          ratingValue: a.ratingValue,
+          textValue: a.textValue,
+          selectedOptionIds: (a as { selectedOptionIds?: string[] }).selectedOptionIds ?? [],
+        })),
+      })),
+    };
+
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const result =
+      exportType === 'summary'
+        ? buildSummaryCsv(csvData, survey.id, dateStr)
+        : buildRawCsv(csvData, survey.id, dateStr);
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    return res.status(200).send(result.content);
+  } catch (error) {
+    console.error('Failed to export survey CSV:', error);
+    return res.status(500).json({
+      error: {
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'เกิดข้อผิดพลาดในการส่งออกไฟล์ CSV',
       },
     });
   }

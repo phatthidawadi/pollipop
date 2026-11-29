@@ -2365,6 +2365,40 @@ const SurveySummaryPage: React.FC = () => {
   const [summary, setSummary] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingType, setExportingType] = useState<'summary' | 'raw' | null>(null);
+
+  const handleExportCsv = async (type: 'summary' | 'raw') => {
+    if (!id) return;
+    setExportError(null);
+    setExportingType(type);
+    try {
+      const apiBase = import.meta.env.VITE_API_URL || '';
+      const res = await fetch(`${apiBase}/api/surveys/${id}/export?type=${type}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        throw new Error('Export failed');
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('content-disposition') || '';
+      const match = disposition.match(/filename="?([^"]+)"?/);
+      const filename = match ? match[1] : `pollipop-survey-${id}-${type}.csv`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setExportError('Export failed — please try again.');
+    } finally {
+      setExportingType(null);
+    }
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -2431,6 +2465,33 @@ const SurveySummaryPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <button
+          type="button"
+          className="btn btn-outline"
+          data-testid="export-summary-csv-btn"
+          disabled={exportingType !== null}
+          onClick={() => handleExportCsv('summary')}
+        >
+          {exportingType === 'summary' ? 'Exporting...' : 'Export Summary CSV'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline"
+          data-testid="export-raw-csv-btn"
+          disabled={exportingType !== null}
+          onClick={() => handleExportCsv('raw')}
+        >
+          {exportingType === 'raw' ? 'Exporting...' : 'Export Raw CSV'}
+        </button>
+      </div>
+
+      {exportError && (
+        <div className="alert alert-error" data-testid="export-csv-error" style={{ marginBottom: '1rem' }}>
+          {exportError}
+        </div>
+      )}
 
       {summary.questions?.map((q: any, qIdx: number) => (
         <div className="card" key={q.questionId} style={{ marginBottom: '1.25rem' }}>
