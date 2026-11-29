@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.0 (Spec-First Baseline before Implementation)  
+**Document Version:** 1.1 (Lab 7 Sprint 1 Maintenance Contract Revision — `CR-01: closesAt` Deadline Enforcement)  
 
 ---
 
@@ -15,6 +15,7 @@
 | **v0.1** | 2026-11-08 | Team (Student 1 & 2) | Initial Sprint 1 scope draft covering `F-01` through `F-04` with first iteration of ACs and STSs. |
 | **v0.2** | 2026-11-09 | Team (Student 1 & 2) | Added `S-01` (`/api/health`, `/api/ready`), updated `GET /api/surveys` to return `responseId` when `answered === true` (`DEC-06`), and established Zod error formats (`NFR-04`). |
 | **v1.0** | 2026-11-10 | Team (Student 1 & 2) | Locked HTTP codes for `AC-22` (`DRAFT` $\rightarrow$ `404 NOT_FOUND`, `CLOSED` $\rightarrow$ `409 SURVEY_NOT_OPEN`), added `AC-38` / `TEST-39`–`TEST-40` for `Cache-Control: no-store` and `pageshow` back-button defense, and codified optional question handling in `AC-26`. |
+| **v1.1** | 2026-11-29 | `@phatthidawadi` (reviewed by `@lmaybelgracel`) | **Lab 7 `CR-01` (`Issue #59`):** Added optional `closesAt` automatic deadline enforcement to `F-02` (`POST /api/surveys`, `POST /api/surveys/:id/publish`, `GET /api/surveys`, `GET /api/surveys/:id`) and `F-03` (`POST /api/surveys/:id/responses`, `/surveys/:id` lock guard). Added `AC-39`–`AC-42` and STS `TEST-41`–`TEST-44` while preserving `closesAt === null` manual-close behavior. |
 
 ---
 
@@ -59,8 +60,8 @@
 * **Dependencies:** `F-01`
 * **UI Specification:**
   * Route `/owner/surveys` (`OWNER` only): Lists own surveys with status badges (`DRAFT`, `PUBLISHED`, `CLOSED`), response counts, **"Create New Survey"** button, **"Publish"** button (`DRAFT` only), **"Close"** button (`PUBLISHED` only), and **"View Summary"** link.
-  * Route `/owner/surveys/new` (`OWNER` only): Survey creation form with `title`, `description`, `mode` (`IDENTIFIED`), and dynamic question builder (`SINGLE_CHOICE` with 2–10 options, `RATING` with 1–5 scale, and `required` toggle).
-  * Route `/surveys` (`RESPONDENT` only): Displays `PUBLISHED` surveys with completion status badge (**"Completed"** vs **"Not Completed"**); completed identified surveys show a **"View My Submission"** link to `/responses/:responseId`.
+  * Route `/owner/surveys/new` (`OWNER` only): Survey creation form with `title`, `description`, `mode` (`IDENTIFIED` / `ANONYMOUS`), optional `closesAt` automatic deadline picker (`datetime-local`, converted to ISO-8601 UTC on submit; blank = `null`), and dynamic question builder (`SINGLE_CHOICE` with 2–10 options, `RATING` with 1–5 scale, and `required` toggle).
+  * Route `/surveys` (`RESPONDENT` only): Displays `PUBLISHED` / `CLOSED` surveys with `questionCount`, optional `closesAt` / `isExpired` deadline status badge, and completion status badge (**"Completed"** vs **"Not Completed"**); completed identified surveys show a **"View My Submission"** link to `/responses/:responseId`.
 * **API Specification:**
   * `POST /api/surveys` (Role: `OWNER`)
     * **Request Body:**
@@ -69,6 +70,7 @@
         "title": "CPE 334 Course Evaluation",
         "description": "Student feedback for Semester 1/2026",
         "mode": "IDENTIFIED",
+        "closesAt": "2026-12-31T16:59:59.000Z",
         "questions": [
           {
             "text": "How effectively did the lectures cover course outcomes?",
@@ -84,19 +86,20 @@
         ]
       }
       ```
-    * **Success Response (`201 Created`):** Returns survey object with `status: "DRAFT"`.
+    * **Deadline Validation (`AC-39`, `v1.1`):** `closesAt` is optional (`null` or omitted = manual close only). When provided as a non-null string, it must be a valid ISO-8601 timestamp strictly in the future (`new Date(closesAt).getTime() > Date.now()`); malformed strings or timestamps `<= now` return `400 Bad Request` (`VALIDATION_ERROR`, `field: "closesAt"`).
+    * **Success Response (`201 Created`):** Returns survey object with `status: "DRAFT"`, `closesAt: string | null`, and `isExpired: boolean`.
     * **Failure Responses:** `400 Bad Request` (`VALIDATION_ERROR`), `401 Unauthorized`, `403 Forbidden` (if invoked by `RESPONDENT`).
   * `GET /api/surveys` (Role: `OWNER` or `RESPONDENT`)
-    * **For `OWNER` (`200 OK`):** Returns only surveys where `ownerId === currentUser.id` with `responseCount`.
-    * **For `RESPONDENT` (`200 OK`):** Returns only surveys where `status === 'PUBLISHED'`, including `answered: boolean` and `responseId: string | null`.
+    * **For `OWNER` (`200 OK`):** Returns only surveys where `ownerId === currentUser.id` with `responseCount`, `questionCount`, `closesAt`, and computed `isExpired: boolean` (`closesAt !== null && now >= closesAt`).
+    * **For `RESPONDENT` (`200 OK`):** Returns `PUBLISHED` / `CLOSED` surveys including `questionCount`, `closesAt`, computed `isExpired: boolean`, `answered: boolean`, and `responseId: string | null`.
   * `GET /api/surveys/:id` (Role: `OWNER` or `RESPONDENT`)
-    * **For `OWNER`:** Returns `200 OK` if owner; returns `403 Forbidden` if owned by another account (`BR-04`).
-    * **For `RESPONDENT`:** Returns `404 Not Found` if `DRAFT` (`BR-07`); returns `200 OK` if `PUBLISHED` or `CLOSED`.
+    * **For `OWNER`:** Returns `200 OK` with `closesAt` and `isExpired` if owner; returns `403 Forbidden` if owned by another account (`BR-04`).
+    * **For `RESPONDENT`:** Returns `404 Not Found` if `DRAFT` (`BR-07`); returns `200 OK` with `closesAt`, `isExpired`, `answered`, and `responseId` (`null` for `ANONYMOUS` per `AC-36`) if `PUBLISHED` or `CLOSED`.
   * `POST /api/surveys/:id/publish` (Role: `OWNER` of the survey)
-    * Transitions state from `DRAFT` $\rightarrow$ `PUBLISHED` (`200 OK`).
-    * Returns `403 Forbidden` if not owner; returns `409 Conflict` (`INVALID_STATE_TRANSITION`) if not currently in `DRAFT`.
+    * Transitions state from `DRAFT` $\rightarrow$ `PUBLISHED` (`200 OK`), returning the updated survey DTO including `closesAt: string | null` and `isExpired: boolean` (`v1.1`).
+    * Returns `403 Forbidden` if not owner; returns `409 Conflict` (`INVALID_STATE_TRANSITION`) if not currently in `DRAFT`; returns `409 Conflict` (`SURVEY_DEADLINE_PASSED`, `"ไม่สามารถเผยแพร่แบบสอบถามที่เลยกำหนดเวลาปิดรับคำตอบแล้วได้"`) if `closesAt !== null && now >= closesAt` (`AC-40`, `v1.1`).
   * `POST /api/surveys/:id/close` (Role: `OWNER` of the survey)
-    * Transitions state from `PUBLISHED` $\rightarrow$ `CLOSED` (`200 OK`).
+    * Transitions state from `PUBLISHED` $\rightarrow$ `CLOSED` (`200 OK`), returning the updated survey DTO including `closesAt: string | null` and `isExpired: boolean` (`v1.1`).
     * Returns `403 Forbidden` if not owner; returns `409 Conflict` (`INVALID_STATE_TRANSITION`) if not currently `PUBLISHED`.
 
 ---
@@ -105,7 +108,7 @@
 * **Linked Requirements:** `FR-08`, `FR-09`, `BR-01`, `BR-02`, `BR-05`, `BR-06`, `BR-07`, `BR-09`, `BR-12`, `BR-13`, `NFR-03`, `NFR-04`
 * **Dependencies:** `F-01`, `F-02`
 * **UI Specification:**
-  * Route `/surveys/:id` (`RESPONDENT` only): Interactive survey form rendering choices for `SINGLE_CHOICE`, score buttons `1` to `5` for `RATING`, and optional badges `(Optional)` for `required: false` questions.
+  * Route `/surveys/:id` (`RESPONDENT` only): Interactive survey form rendering choices for `SINGLE_CHOICE`, score buttons `1` to `5` for `RATING`, and optional badges `(Optional)` for `required: false` questions. When `answered === true`, `status === 'CLOSED'`, or `isExpired === true` (`AC-42`, `v1.1`), the submission form is locked/hidden and replaced with a clear status notice (`data-testid="survey-locked-notice"`).
   * On submission success (`201 Created`): Confirmation screen with option to review answers at `/responses/:id`.
 * **API Specification:**
   * `POST /api/surveys/:id/responses` (Role: `RESPONDENT` only; `403 Forbidden` for `OWNER`)
@@ -121,14 +124,15 @@
     * **Validation & Enforcement Order:**
       1. Survey missing or `DRAFT` $\rightarrow$ Return `404 Not Found` (`NOT_FOUND`).
       2. Survey is `CLOSED` $\rightarrow$ Return `409 Conflict` (`SURVEY_NOT_OPEN`).
-      3. Already submitted by user (checked via `SurveyParticipation` or `(surveyId, userId)` unique index) $\rightarrow$ Return `409 Conflict` (`ALREADY_SUBMITTED`).
-      4. Validate all answers per `BR-09`:
+      3. Survey has `closesAt !== null` and `now >= closesAt` (exact boundary `>=`) $\rightarrow$ Return `409 Conflict` (`SURVEY_EXPIRED`, `"แบบสอบถามนี้หมดเวลารับคำตอบแล้ว"`) with zero database writes (`AC-41`, `v1.1`).
+      4. Already submitted by user (checked via `SurveyParticipation` or `(surveyId, userId)` unique index) $\rightarrow$ Return `409 Conflict` (`ALREADY_SUBMITTED`).
+      5. Validate all answers per `BR-09`:
          * All `required: true` questions must have valid answers.
          * Questions with `required: false` may be omitted or sent with `null`.
          * `SINGLE_CHOICE` answers must reference valid `optionId` items belonging to that question.
          * `RATING` answers must be integers between 1 and 5.
          * Any violation $\rightarrow$ Return `400 Bad Request` (`VALIDATION_ERROR`).
-      5. Atomically insert `Response`, `Answer`, and `SurveyParticipation` within `prisma.$transaction()`:
+      6. Atomically insert `Response`, `Answer`, and `SurveyParticipation` within `prisma.$transaction()`:
          * In `IDENTIFIED` mode: set `Response.respondentId = currentUser.id`.
          * In `ANONYMOUS` mode: set `Response.respondentId = null` (`BR-13`).
     * **Success Response (`201 Created`):** `{ "id": "resp-...", "surveyId": "...", "submittedAt": "...", "answers": [...] }`.
@@ -185,7 +189,7 @@
 
 ---
 
-## 3. Master Acceptance Criteria Table (`AC-01` to `AC-38`)
+## 3. Master Acceptance Criteria Table (`AC-01` to `AC-42`)
 
 | AC ID | Feature | Linked Req | Observable Acceptance Criterion (Expected Outcome) |
 | :--- | :---: | :--- | :--- |
@@ -227,10 +231,14 @@
 | **AC-36** | F-03 | FR-13, BR-13 | Submitting answers to an `ANONYMOUS` survey creates a `SurveyParticipation` row while keeping `Response.respondentId` strictly `null`. |
 | **AC-37** | S-01 | NFR-02, A-08 | Seed script executes idempotently (`upsert`) without errors and stores all passwords as `bcrypt` hashes (`$2a$`/`$2b$`). |
 | **AC-38** | F-01 | FR-02, NFR-01 | All protected routes send `Cache-Control: no-store`; browser back navigation post-logout is redirected to `/login` immediately. |
+| **AC-39** | F-02 | FR-04, FR-12, NFR-04 | *(v1.1 / Lab 7 `CR-01`)* `OWNER` may optionally specify a future ISO-8601 `closesAt` timestamp in `POST /api/surveys` (`201 Created`, persisted to `Survey.closesAt`); omitting `closesAt` or passing `null` preserves manual-close behavior; malformed strings or timestamps `<= now` return `400 Bad Request` (`VALIDATION_ERROR`, `field: "closesAt"`). |
+| **AC-40** | F-02 | FR-06, FR-12, BR-03 | *(v1.1 / Lab 7 `CR-01`)* `POST /api/surveys/:id/publish` rejects a `DRAFT` survey whose `closesAt !== null && now >= closesAt` with `409 Conflict` (`SURVEY_DEADLINE_PASSED`), keeping the survey in `DRAFT` status. |
+| **AC-41** | F-03 | FR-08, FR-12, BR-02 | *(v1.1 / Lab 7 `CR-01`)* `POST /api/surveys/:id/responses` rejects submissions when `closesAt !== null && now >= closesAt` (exact boundary `>=`) with `409 Conflict` (`SURVEY_EXPIRED`) and zero database writes, while surveys with `closesAt === null` or `now < closesAt` remain open for submission. |
+| **AC-42** | F-02, F-03 | FR-07, FR-12 | *(v1.1 / Lab 7 `CR-01`)* `GET /api/surveys` and `GET /api/surveys/:id` expose `closesAt` and computed `isExpired: boolean`; `CreateSurveyPage` supports optional `closesAt` input and `/surveys/:id` locks/hides submission controls with an expired notice (`data-testid="survey-locked-notice"`) when `isExpired === true` (without overriding `ALREADY_SUBMITTED` or `CLOSED` notices). |
 
 ---
 
-## 4. Software Test Specification (`TEST-01` to `TEST-40`)
+## 4. Software Test Specification (`TEST-01` to `TEST-44`)
 
 | Test ID | Linked AC | Test Level | Preconditions / Input | Action | Expected Result |
 | :--- | :---: | :---: | :--- | :--- | :--- |
@@ -274,6 +282,10 @@
 | **TEST-38** | AC-37 | Integration | Execute `seedDatabase()` twice consecutively | Inspect database `User` records | Both executions pass without error; password hashes start with `$2a$`/`$2b$`. |
 | **TEST-39** | AC-38 | API Integration | Authenticated calls to protected routes (`/api/auth/me`) | Inspect HTTP response headers | `Cache-Control` header contains `no-store` consistently. |
 | **TEST-40** | AC-01, AC-09, AC-14, AC-20, AC-21, AC-27, AC-30, AC-38 | UI / E2E (Playwright) | Real browser against seeded database | Full end-to-end journey: (1) `owner1` logs in, creates & publishes survey -> (2) `student1` logs in, submits response, views answer, tests duplicate rejection -> (3) `owner1` inspects summary -> (4) logs out and clicks browser Back button | All UI renders match DB; Back button post-logout immediately redirects to `/login`. |
+| **TEST-41** | AC-39 | Unit & API Integration | Authenticated as `owner1`; test inputs: (a) valid future ISO-8601 `closesAt`, (b) `closesAt: null` / omitted, (c) malformed `"not-a-date"`, (d) past/present timestamp `<= now` | Call `POST /api/surveys` for each case (plus `student1` RBAC check) | (a) `201 Created` with persisted `closesAt` & `isExpired: false`; (b) `201 Created` with `closesAt: null` & `isExpired: false`; (c) & (d) `400 Bad Request` (`VALIDATION_ERROR`, `field: "closesAt"`); `student1` returns `403 Forbidden`. |
+| **TEST-42** | AC-40 | API Integration | `owner1` owns a `DRAFT` survey whose `closesAt` is set to a timestamp `<= now` (exact boundary `now === closesAt` and past `now > closesAt`) | Call `POST /api/surveys/:id/publish` | Returns `409 Conflict` (`SURVEY_DEADLINE_PASSED`); DB record remains in `status: "DRAFT"` with `publishedAt: null`. |
+| **TEST-43** | AC-41 | API Integration | `PUBLISHED` surveys: (a) `closesAt` in future (`now < closesAt`), (b) `closesAt` at exact boundary (`now === closesAt`) and past (`now > closesAt`), (c) `closesAt: null` | Authenticated as `student1`, call `POST /api/surveys/:id/responses` with valid answers | (a) & (c) return `201 Created`; (b) returns `409 Conflict` (`SURVEY_EXPIRED`, `"แบบสอบถามนี้หมดเวลารับคำตอบแล้ว"`) and writes `0` rows to `Response`, `Answer`, and `SurveyParticipation`. |
+| **TEST-44** | AC-42 | API Integration & Client Unit | Surveys with `closesAt` active, expired (`isExpired: true`), and `null` | Call `GET /api/surveys` & `GET /api/surveys/:id` as `owner1` and `student1`, and evaluate `getTakeSurveyLockState` in `client/src/App.test.ts` | API payloads include `closesAt` and accurate `isExpired` boolean; `getTakeSurveyLockState` returns `locked: true, reason: "EXPIRED"` when `isExpired === true` while preserving `ALREADY_SUBMITTED` (including `AC-36` `responseId: null` for `ANONYMOUS`) and `CLOSED` priority. |
 
 ---
 

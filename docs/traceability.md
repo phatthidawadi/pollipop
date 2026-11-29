@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.0 (Production-Ready Baseline)  
+**Document Version:** 1.1 (Updated for Lab 7 Sprint 1 Maintenance — `CR-01: closesAt` Deadline Enforcement)  
 
 ---
 
@@ -27,7 +27,7 @@ This matrix establishes bidirectional traceability linking every **Functional Re
 | **FR-09** | View Own Submitted Response (`GET /api/responses/:id`) | **F-03** Response Submission | **Sprint 1** | `AC-27`, `AC-28`, `AC-29` / `TEST-27`, `TEST-28`, `TEST-29` |
 | **FR-10** | View Survey Aggregate Summary (`GET /api/surveys/:id/summary`) by `OWNER` | **F-04** Survey Aggregate Summary | **Sprint 1** | `AC-30`, `AC-31`, `AC-32`, `AC-33`, `AC-34` / `TEST-30`, `TEST-31`, `TEST-32`, `TEST-33`, `TEST-34` |
 | **FR-11** | Edit Draft Survey (`PUT /api/surveys/:id`) | **F-05** Draft Survey Editing | **Sprint 2** | Target Sprint 2 Contract (`F-05`) |
-| **FR-12** | Close Survey (`POST /api/surveys/:id/close`) & Scheduled Expiration (`closesAt`) | **F-02** (Manual) / **F-06** (Scheduled) | **Sprint 1 / 2** | Manual close verified in Sprint 1 (`AC-22`, `AC-35` / `TEST-22`, `TEST-35`); Scheduled `closesAt` in Sprint 2 |
+| **FR-12** | Close Survey (`POST /api/surveys/:id/close`) & Scheduled Expiration (`closesAt`) | **F-02**, **F-03** (Manual + `closesAt` Deadline) | **Sprint 1 (Maintained in Lab 7)** | Manual close (`AC-22`, `AC-35` / `TEST-22`, `TEST-35`) + Automatic `closesAt` deadline enforcement (`AC-39`, `AC-40`, `AC-41`, `AC-42` / `TEST-41`–`TEST-44`, `v1.1` `CR-01`) |
 | **FR-13** | True Anonymous Survey Mode (`ANONYMOUS` with decoupled response records) | **F-03**, **F-06** Anonymous Mode | **Sprint 1 / 2** | Schema & API verified in Sprint 1 (`AC-36` / `TEST-36`); UI/Schedule in Sprint 2 |
 | **FR-14** | Department Eligibility Control (`targetDepartment`) | **F-07** Department Eligibility | **Sprint 2** | Target Sprint 2 Contract (`F-07`) |
 | **FR-15** | Extended Question Types (`MULTIPLE_CHOICE` & `SHORT_TEXT`) | **F-07** Extended Question Types | **Sprint 2** | Target Sprint 2 Contract (`F-07`) |
@@ -40,7 +40,7 @@ This matrix establishes bidirectional traceability linking every **Functional Re
 | Rule ID | Business Rule Summary | Feature / Component | Target Sprint | Sprint 1 Verification (AC IDs / TEST IDs) |
 | :--- | :--- | :--- | :---: | :--- |
 | **BR-01** | **Single Submission per Respondent:** Duplicate submissions rejected with `409 ALREADY_SUBMITTED` backed by DB constraint. | **F-03** Response Submission | **Sprint 1** | `AC-21` / `TEST-21`, `TEST-37` |
-| **BR-02** | **Responses Allowed Only on Published Surveys:** Answering `DRAFT` returns `404 Not Found`; answering `CLOSED` returns `409 Conflict` (`SURVEY_NOT_OPEN`). | **F-03** Response Submission | **Sprint 1** | `AC-22` / `TEST-22` |
+| **BR-02** | **Responses Allowed Only on Published & Unexpired Surveys:** Answering `DRAFT` returns `404 Not Found`; answering `CLOSED` returns `409 Conflict` (`SURVEY_NOT_OPEN`); answering past `closesAt` (`now >= closesAt`) returns `409 Conflict` (`SURVEY_EXPIRED`). | **F-03** Response Submission | **Sprint 1 (Maintained in Lab 7)** | `AC-22`, `AC-41` / `TEST-22`, `TEST-43` |
 | **BR-03** | **One-Way Survey Lifecycle State Machine:** States progress `DRAFT` $\rightarrow$ `PUBLISHED` $\rightarrow$ `CLOSED` strictly forward; backward transitions rejected (`409 INVALID_STATE_TRANSITION`). | **F-02** Survey Creation & Lifecycle | **Sprint 1** | `AC-15`, `AC-35` / `TEST-15`, `TEST-35` |
 | **BR-04** | **Survey Ownership Isolation:** `OWNER` cannot view, edit, publish, close, or inspect summaries of surveys owned by other accounts (`403 FORBIDDEN`). | **F-02**, **F-04** Ownership Guard | **Sprint 1** | `AC-16`, `AC-32` / `TEST-16`, `TEST-32` |
 | **BR-05** | **Role Segregation:** `RESPONDENT` cannot create/publish surveys or view summaries; `OWNER` cannot submit responses (`403 FORBIDDEN`). | **F-01**, **F-02**, **F-03**, **F-04** | **Sprint 1** | `AC-10`, `AC-23`, `AC-33` / `TEST-10`, `TEST-23`, `TEST-33` |
@@ -79,4 +79,5 @@ This matrix establishes bidirectional traceability linking every **Functional Re
 | **CHG-01** | 2026-11-09 | `docs/srs.md`, `docs/features.md`, `docs/sprints/sprint-1/contracts.md` | Added System Responsibility `S-01` (`/api/health`, `/api/ready`, and idempotent `upsert` seed script) to align Sprint 1 baseline directly with Lab 5 Cloud Run smoke test requirements (`A-08`). | Both Students (`@phatthidawadi`, `@lmaybelgracel`) |
 | **CHG-02** | 2026-11-09 | `docs/srs.md`, `docs/system-sds.md`, `docs/sprints/sprint-1/contracts.md` | Standardized `GET /api/surveys` for `RESPONDENT` to include `answered: boolean` and `responseId: string | null` (`DEC-06`, `AC-18`) so respondents can navigate directly to their submitted response (`GET /api/responses/:id`). | Both Students (`@phatthidawadi`, `@lmaybelgracel`) |
 | **CHG-03** | 2026-11-10 | `docs/srs.md`, `docs/traceability.md`, `docs/sprints/sprint-1/contracts.md` | Clarified `BR-02` / `AC-22` HTTP status codes (`404 Not Found` when submitting to `DRAFT` surveys vs `409 Conflict SURVEY_NOT_OPEN` when submitting to `CLOSED` surveys) and added `AC-38` / `TEST-39`–`TEST-40` for `Cache-Control: no-store` and `pageshow` back-button protection. | Both Students (`@phatthidawadi`, `@lmaybelgracel`) |
+| **CHG-04** (`CR-01`) | 2026-11-29 | `docs/labs/lab-07/change-impact.md`, `docs/srs.md` (`v1.1`), `docs/system-sds.md` (`v1.1`), `docs/sprints/sprint-1/contracts.md` (`v1.1`), `docs/traceability.md` (`v1.1`) | **Lab 7 Sprint 1 Maintenance (`Issue #59`):** Enforced optional `closesAt` automatic deadline rule on `F-02` and `F-03` (`AC-39`–`AC-42`, `TEST-41`–`TEST-44`) with exact boundary `now >= closesAt` returning `409 SURVEY_DEADLINE_PASSED` on publish and `409 SURVEY_EXPIRED` on response submission while preserving `closesAt === null` manual-close behavior. | Both Students (`@phatthidawadi`, `@lmaybelgracel`) — per Instructor Lab 7 Spec Sheet Announcement waiving TA approval |
 

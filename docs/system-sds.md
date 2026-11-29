@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.0 (Production-Ready & Lab 5 Cloud-Ready Baseline)  
+**Document Version:** 1.1 (Updated for Lab 7 Sprint 1 Maintenance — `CR-01: closesAt` Automatic Deadline Enforcement)  
 
 ---
 
@@ -95,7 +95,7 @@ erDiagram
         enum status "DRAFT | PUBLISHED | CLOSED"
         enum mode "IDENTIFIED | ANONYMOUS"
         string targetDepartment "Nullable for Sprint 2"
-        datetime closesAt "Nullable for Sprint 2"
+        datetime closesAt "Optional UTC deadline (Lab 7 CR-01; null = manual close)"
         string ownerId FK
         datetime createdAt
         datetime updatedAt
@@ -314,11 +314,11 @@ The frontend application (`client/`) enforces consistent navigation and state ha
 | Screen / Route | Target Role | Primary UI Purpose & Navigation | Loading, Empty, Validation & Error State Behavior |
 | :--- | :---: | :--- | :--- |
 | **Login View**<br>`/login` | Public / Unauthenticated | Email and password login form. Redirects authenticated `OWNER` to `/owner/surveys` and `RESPONDENT` to `/surveys`. | - **Validation:** Client checks non-empty email/password before dispatch.<br>- **Loading:** Disables submit button while awaiting `POST /api/auth/login`.<br>- **Error:** Renders a banner (`role="alert"`) on `400`/`401` responses. |
-| **Owner Dashboard**<br>`/owner/surveys` | `OWNER` | Lists surveys created by the logged-in owner with status badges (`DRAFT`, `PUBLISHED`, `CLOSED`), response counts, and actions to Create, Publish, Close, or View Summary. | - **Loading:** Displays loading indicator while fetching `GET /api/surveys`.<br>- **Empty:** Displays an empty-state callout with a link to create the first survey when 0 surveys exist.<br>- **Error:** Displays actionable error banner on `403`/`409` state transition failures. |
-| **Survey Builder**<br>`/owner/surveys/new` | `OWNER` | Dynamic form to author survey `title`, `description`, `mode`, and `1..50` questions (`SINGLE_CHOICE` with 2–10 options or `RATING` 1–5, plus `required` flag). | - **Validation:** Validates title length, question text, and option counts (`2..10`); maps server `details[].field` dot-paths (`questions.0.options`) to inline alerts. |
+| **Owner Dashboard**<br>`/owner/surveys` | `OWNER` | Lists surveys created by the logged-in owner with status badges (`DRAFT`, `PUBLISHED`, `CLOSED`), `questionCount`, optional `closesAt` / `isExpired` deadline badge, response counts, and actions to Create, Publish, Close, or View Summary. | - **Loading:** Displays loading indicator while fetching `GET /api/surveys`.<br>- **Empty:** Displays an empty-state callout with a link to create the first survey when 0 surveys exist.<br>- **Error:** Displays actionable error banner on `403`/`409` state transition or `SURVEY_DEADLINE_PASSED` failures. |
+| **Survey Builder**<br>`/owner/surveys/new` | `OWNER` | Dynamic form to author survey `title`, `description`, `mode`, optional `closesAt` deadline (`datetime-local` $\rightarrow$ ISO-8601 UTC), and `1..50` questions (`SINGLE_CHOICE` with 2–10 options or `RATING` 1–5, plus `required` flag). | - **Validation:** Validates title length, question text, option counts (`2..10`), and future `closesAt`; maps server `details[].field` dot-paths (`questions.0.options`, `closesAt`) to inline alerts. |
 | **Owner Summary View**<br>`/owner/surveys/:id/summary` | `OWNER` (Survey Owner) | Displays `totalResponses`, option counts and percentages for `SINGLE_CHOICE`, and `averageRating` (2 decimals) plus 1–5 distribution for `RATING`. | - **Empty (0 Responses):** Renders `totalResponses: 0`, `0%` option bars, and `"No ratings yet (0.00)"` without division-by-zero errors (`AC-31`).<br>- **Error:** Displays `403 Forbidden` message if accessed by non-owner. |
-| **Respondent Survey List**<br>`/surveys` | `RESPONDENT` | Lists all `PUBLISHED` surveys with completion badges (`Completed` vs `Not Completed`). Completed `IDENTIFIED` surveys provide a link to `/responses/:responseId`. | - **Loading:** Shows loading state while querying `GET /api/surveys`.<br>- **Empty:** Displays `"No published surveys available at this time"` when list is empty. |
-| **Survey Response Form**<br>`/surveys/:id` | `RESPONDENT` | Renders radio options for `SINGLE_CHOICE` and 1–5 rating selectors for `RATING`, marking optional items (`required: false`). | - **Validation:** Highlights unanswered required questions (`400 VALIDATION_ERROR`).<br>- **Error:** Displays conflict alert on duplicate submission (`409 ALREADY_SUBMITTED`) or closed survey (`409 SURVEY_NOT_OPEN`). |
+| **Respondent Survey List**<br>`/surveys` | `RESPONDENT` | Lists `PUBLISHED` / `CLOSED` surveys with `questionCount`, optional `closesAt` / `isExpired` deadline badge, and completion badges (`Completed` vs `Not Completed`). Completed `IDENTIFIED` surveys provide a link to `/responses/:responseId`. | - **Loading:** Shows loading state while querying `GET /api/surveys`.<br>- **Empty:** Displays `"No published surveys available at this time"` when list is empty. |
+| **Survey Response Form**<br>`/surveys/:id` | `RESPONDENT` | Renders radio options for `SINGLE_CHOICE` and 1–5 rating selectors for `RATING`, marking optional items (`required: false`). Locks/hides form via `getTakeSurveyLockState` when `answered === true`, `status === 'CLOSED'`, or `isExpired === true`. | - **Validation:** Highlights unanswered required questions (`400 VALIDATION_ERROR`).<br>- **Error:** Displays conflict alert on duplicate submission (`409 ALREADY_SUBMITTED`), closed survey (`409 SURVEY_NOT_OPEN`), or expired deadline (`409 SURVEY_EXPIRED`). |
 | **Own Response View**<br>`/responses/:id` | `RESPONDENT` (Submission Owner) | Read-only view displaying the respondent's submitted answers and timestamp in `IDENTIFIED` mode. | - **Error:** Renders `403 Forbidden` alert without leaking data if another respondent or owner attempts access (`BR-06`, `AC-28`, `AC-29`). |
 
 ### 2.2 Role-Based Access Control (RBAC) Matrix
@@ -339,7 +339,9 @@ The frontend application (`client/`) enforces consistent navigation and state ha
 | `/api/responses/:id` | GET | `401 Unauthorized` | Allowed (Own only) | `403 Forbidden` | `403 Forbidden` |
 | `/api/surveys/:id/summary` | GET | `401 Unauthorized` | `403 Forbidden` | Allowed (Own only) | `403 Forbidden` |
 
-### 2.3 Standard Error Response Shape
+### 2.3 Standard Survey DTO & Error Response Shape
+All Survey API responses (`POST /api/surveys`, `GET /api/surveys`, `GET /api/surveys/:id`, `POST /api/surveys/:id/publish`, `POST /api/surveys/:id/close`) include `closesAt: string | null` (ISO-8601 UTC timestamp) and computed `isExpired: boolean` (`closesAt !== null && Date.now() >= new Date(closesAt).getTime()`) to ensure consistent deadline state across client and server (`v1.1` / `CR-01`).
+
 All API errors return a standard JSON structure adhering to `NFR-04` and never leak internal stack traces:
 ```json
 {
