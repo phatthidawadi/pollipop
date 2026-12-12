@@ -181,7 +181,9 @@ export const NoticeBoard: React.FC<{
             </h2>
             <span className="plaque-sparkle" aria-hidden="true">✦</span>
           </div>
-          <div className="board-plaque-sub">CAMPUS NOTICEBOARD</div>
+          <div className="board-plaque-sub">
+            {lang === 'th' ? 'บอร์ดประกาศประจำมหาวิทยาลัย' : 'CAMPUS NOTICEBOARD'}
+          </div>
         </div>
 
         {/* Pastel Bunting Pennants Top-Right */}

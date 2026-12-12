@@ -260,7 +260,7 @@ export const StudentProfileCardView: React.FC<{
   onMoveSticker,
   onDragPhoto,
 }) => {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const photoBoxRef = useRef<HTMLDivElement | null>(null);
@@ -413,6 +413,7 @@ export const StudentProfileCardView: React.FC<{
                       alt={config.displayName}
                       draggable={false}
                       style={{
+                        objectFit: 'contain',
                         transform: `translate(${config.photoX}%, ${config.photoY}%) scale(${config.photoZoom})`,
                         userSelect: 'none',
                         pointerEvents: 'none',
@@ -457,7 +458,11 @@ export const StudentProfileCardView: React.FC<{
 
                 {config.bio && (
                   <div className="collectible-bio-strip">
-                    <p className="collectible-bio-text">{config.bio}</p>
+                    <p className="collectible-bio-text">
+                      {lang === 'th' && config.bio === 'A little voice for a sweeter campus'
+                        ? 'เสียงเล็ก ๆ เพื่อรั้วมหาวิทยาลัยที่น่ารักขึ้น'
+                        : config.bio}
+                    </p>
                   </div>
                 )}
 
