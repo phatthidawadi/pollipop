@@ -38,6 +38,10 @@ describe('Feature F-09c: Full 3-Sprint End-to-End Regression Suite (TEST-69 / AC
       where: { email: 'student2@pollipop.local' },
       data: { department: 'ENV' },
     });
+    await prisma.user.update({
+      where: { email: 'student3@pollipop.local' },
+      data: { department: 'CPE' },
+    });
   });
 
   afterAll(async () => {
@@ -146,11 +150,13 @@ describe('Feature F-09c: Full 3-Sprint End-to-End Regression Suite (TEST-69 / AC
     expect(putRes.body.title).toBe('Sprint 3 E2E Published Survey');
     expect(putRes.body.questions).toHaveLength(4);
 
-    // Verify persisted draft via GET
+    // Verify persisted draft via GET (including CR-01 closesAt persistence)
     const draftGet = await request(app).get(`/api/surveys/${surveyId}`).set('Cookie', owner1Cookie);
     expect(draftGet.status).toBe(200);
     expect(draftGet.body.title).toBe('Sprint 3 E2E Published Survey');
     expect(draftGet.body.targetDepartment).toBe('CPE');
+    expect(draftGet.body.closesAt).toBe(updatedClosesAt);
+    expect(draftGet.body.isExpired).toBe(false);
 
     const [singleQ, multiQ, ratingQ, shortTextQ] = draftGet.body.questions;
     const singleOptExcellent = singleQ.options[0].id;
@@ -326,7 +332,61 @@ describe('Feature F-09c: Full 3-Sprint End-to-End Regression Suite (TEST-69 / AC
       .set('Cookie', student1Cookie);
     expect(studentExport.status).toBe(403);
 
-    // 10. F-01: Logout invalidates session so subsequent GET /api/auth/me returns 401
+    // 10. CR-01: Expired closesAt rejects eligible new respondent (student3, CPE) with 409 SURVEY_EXPIRED
+    const student3Login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'student3@pollipop.local', password: DEMO_PASSWORD });
+    expect(student3Login.status).toBe(200);
+    const student3Cookie = student3Login.headers['set-cookie'];
+
+    await prisma.survey.update({
+      where: { id: surveyId },
+      data: { closesAt: new Date(Date.now() - 60 * 1000) },
+    });
+
+    const expiredSubmit = await request(app)
+      .post(`/api/surveys/${surveyId}/responses`)
+      .set('Cookie', student3Cookie)
+      .send({
+        answers: [
+          { questionId: singleQ.id, optionId: singleOptExcellent },
+          { questionId: multiQ.id, selectedOptionIds: [multiOptVsCode] },
+          { questionId: ratingQ.id, ratingValue: 4 },
+          { questionId: shortTextQ.id, textValue: 'Late submission' },
+        ],
+      });
+    expect(expiredSubmit.status).toBe(409);
+    expect(expiredSubmit.body.error.code).toBe('SURVEY_EXPIRED');
+
+    // Restore future closesAt so the close lifecycle check isolates CLOSED state (409 SURVEY_NOT_OPEN)
+    await prisma.survey.update({
+      where: { id: surveyId },
+      data: { closesAt: new Date(updatedClosesAt) },
+    });
+
+    // 11. F-02: Owner closes survey (PUBLISHED -> CLOSED); new respondent submission returns 409 SURVEY_NOT_OPEN
+    const closeRes = await request(app)
+      .post(`/api/surveys/${surveyId}/close`)
+      .set('Cookie', owner1Cookie);
+    expect(closeRes.status).toBe(200);
+    expect(closeRes.body.status).toBe('CLOSED');
+    expect(closeRes.body.closedAt).toBeDefined();
+
+    const closedSubmit = await request(app)
+      .post(`/api/surveys/${surveyId}/responses`)
+      .set('Cookie', student3Cookie)
+      .send({
+        answers: [
+          { questionId: singleQ.id, optionId: singleOptExcellent },
+          { questionId: multiQ.id, selectedOptionIds: [multiOptVsCode] },
+          { questionId: ratingQ.id, ratingValue: 4 },
+          { questionId: shortTextQ.id, textValue: 'After manual close' },
+        ],
+      });
+    expect(closedSubmit.status).toBe(409);
+    expect(closedSubmit.body.error.code).toBe('SURVEY_NOT_OPEN');
+
+    // 12. F-01: Logout invalidates session so subsequent GET /api/auth/me returns 401
     const logoutRes = await request(app)
       .post('/api/auth/logout')
       .set('Cookie', owner1Cookie);
@@ -385,6 +445,27 @@ describe('Feature F-09c: Full 3-Sprint End-to-End Regression Suite (TEST-69 / AC
     });
     expect(dbResponses).toHaveLength(1);
     expect(dbResponses[0].respondentId).toBeNull();
+
+    // F-06 / BR-01 / AC-49: Anonymous participation sets answered: true and blocks duplicate submission with 409 ALREADY_SUBMITTED
+    const anonList = await request(app).get('/api/surveys').set('Cookie', student1Cookie);
+    expect(anonList.status).toBe(200);
+    const anonItem = anonList.body.find((s: any) => s.id === anonSurveyId);
+    expect(anonItem).toBeDefined();
+    expect(anonItem.answered).toBe(true);
+
+    const anonDup = await request(app)
+      .post(`/api/surveys/${anonSurveyId}/responses`)
+      .set('Cookie', student1Cookie)
+      .send({
+        answers: [{ questionId: anonQId, textValue: 'Second anonymous attempt' }],
+      });
+    expect(anonDup.status).toBe(409);
+    expect(anonDup.body.error.code).toBe('ALREADY_SUBMITTED');
+
+    const dbCountAfterDup = await prisma.response.count({
+      where: { surveyId: anonSurveyId },
+    });
+    expect(dbCountAfterDup).toBe(1);
 
     // Verify summary omits respondent PII
     const anonSummary = await request(app)
