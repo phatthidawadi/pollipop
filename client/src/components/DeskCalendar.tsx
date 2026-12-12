@@ -1,10 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { UserProfile } from '../AuthContext';
 import { useLanguage } from '../i18n';
 import {
   CalendarSurveyPin,
   CozySurveyInput,
+  formatRemainingHoursMinutes,
+  get24hReminderSurveys,
   getCalendarSurveyPins,
+  getOpenNoDeadlineSurveys,
+  isDismissKey,
 } from '../cozySurveyHelpers';
 import {
   PuffyBowCharm,
@@ -237,9 +241,8 @@ export const DeskCalendarModal: React.FC<{
   surveys?: CozySurveyInput[];
   onOpenSurvey?: (surveyId: string) => void;
   onSave: (next: DeskCalendarConfig) => void;
-  onOpenPlannerForDate?: (dateKey: string) => void;
   onClose: () => void;
-}> = ({ user, config, surveys = [], onOpenSurvey, onSave, onOpenPlannerForDate, onClose }) => {
+}> = ({ user, config, surveys = [], onOpenSurvey, onSave, onClose }) => {
   const { lang, t } = useLanguage();
   const today = useMemo(() => new Date(), []);
   const [viewYear, setViewYear] = useState(today.getFullYear());
@@ -249,6 +252,24 @@ export const DeskCalendarModal: React.FC<{
   );
   const [draft, setDraft] = useState<DeskCalendarConfig>(config);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isDismissKey(e.key)) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const urgentReminders = useMemo(
+    () => get24hReminderSurveys(surveys, user?.department ?? null),
+    [surveys, user?.department]
+  );
+
+  const openNoDeadlineSurveys = useMemo(
+    () => getOpenNoDeadlineSurveys(surveys, user?.department ?? null),
+    [surveys, user?.department]
+  );
 
   const surveyPinsByDate = useMemo(() => {
     const map = new Map<string, CalendarSurveyPin[]>();
@@ -406,23 +427,51 @@ export const DeskCalendarModal: React.FC<{
             </div>
           </div>
 
-          {/* Right: Selected Date Planner Tasks + Note + Calendar Decoration */}
+          {/* Right: Live Survey Deadline Reminders + Note + Calendar Decoration */}
           <div className="cal-side-panel">
             <div className="cal-detail-card">
               <div className="cal-detail-date-row">
                 <div className="cal-detail-date">
                   {t('calSelectedDate')}: <strong>{selectedKey}</strong>
                 </div>
-                {onOpenPlannerForDate && (
-                  <button
-                    type="button"
-                    className="cal-open-planner-link"
-                    onClick={() => onOpenPlannerForDate(selectedKey)}
-                  >
-                    {t('plannerOpenBtn')}
-                  </button>
-                )}
               </div>
+
+              {urgentReminders.length > 0 && (
+                <div
+                  data-testid="calendar-urgent-24h"
+                  role="status"
+                  style={{
+                    marginTop: '0.5rem',
+                    marginBottom: '0.5rem',
+                    padding: '0.5rem 0.65rem',
+                    borderRadius: '10px',
+                    background: '#fef3c7',
+                    border: '1px solid #f59e0b',
+                    color: '#1e293b',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.78rem' }}>
+                    {lang === 'th' ? '⚠️ ใกล้ปิดรับภายใน 24 ชม.' : '⚠️ Closing within 24h'}
+                  </strong>
+                  {urgentReminders.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="cal-open-planner-link"
+                      style={{ textAlign: 'left', justifyContent: 'space-between', display: 'flex', width: '100%', color: '#1e293b' }}
+                      onClick={() => onOpenSurvey?.(s.id)}
+                      data-testid={`cal-urgent-link-${s.id}`}
+                    >
+                      <span>{s.title}</span>
+                      <span>{formatRemainingHoursMinutes(s.remainingMs, lang)} →</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {selectedDatePins.length > 0 && (
                 <div
                   data-testid="calendar-survey-pins"
@@ -463,32 +512,38 @@ export const DeskCalendarModal: React.FC<{
                 </div>
               )}
 
-              {/* Linked Planner Tasks for Selected Date */}
-              {draft.tasks.filter((item) => item.date === selectedKey).length > 0 && (
-                <ul className="cal-linked-tasks">
-                  {draft.tasks
-                    .filter((item) => item.date === selectedKey)
-                    .map((task) => (
-                      <li key={task.id} className={task.done ? 'is-done' : ''}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={task.done}
-                            onChange={() => {
-                              setDraft((prev) => ({
-                                ...prev,
-                                tasks: prev.tasks.map((tk) =>
-                                  tk.id === task.id ? { ...tk, done: !tk.done } : tk
-                                ),
-                              }));
-                              setSavedNotice(false);
-                            }}
-                          />
-                          <span>{task.title}</span>
-                        </label>
-                      </li>
-                    ))}
-                </ul>
+              {openNoDeadlineSurveys.length > 0 && (
+                <div
+                  data-testid="calendar-no-deadline-surveys"
+                  style={{
+                    marginTop: '0.5rem',
+                    marginBottom: '0.5rem',
+                    padding: '0.5rem 0.65rem',
+                    borderRadius: '10px',
+                    background: 'rgba(186, 230, 253, 0.2)',
+                    border: '1px solid rgba(56, 189, 248, 0.35)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.78rem' }}>
+                    {lang === 'th' ? 'แบบสอบถามเปิดรับ (ไม่กำหนดวันปิด)' : 'Open Surveys (No Deadline)'}
+                  </strong>
+                  {openNoDeadlineSurveys.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="cal-open-planner-link"
+                      style={{ textAlign: 'left', justifyContent: 'space-between', display: 'flex', width: '100%' }}
+                      onClick={() => onOpenSurvey?.(s.id)}
+                      data-testid={`cal-open-survey-link-${s.id}`}
+                    >
+                      <span>{s.title}</span>
+                      <span>{lang === 'th' ? 'ตอบเลย →' : 'Open →'}</span>
+                    </button>
+                  ))}
+                </div>
               )}
 
               <textarea

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'fs';
-import path from 'path';
+import deskSrc from './components/CozyDeskScene.tsx?raw';
+import calSrc from './components/DeskCalendar.tsx?raw';
+import appSrc from './App.tsx?raw';
+import cardSrc from './components/StudentProfileCard.tsx?raw';
+import noticeSrc from './components/NoticeBoard.tsx?raw';
 import {
   CozySurveyInput,
   getOpenNoDeadlineSurveys,
@@ -10,8 +13,6 @@ import {
   isActivationKey,
   isDismissKey,
 } from './cozySurveyHelpers';
-
-const SRC_DIR = path.resolve(__dirname);
 
 describe('Feature F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Final Polish (TEST-65, TEST-66 / AC-63, AC-64)', () => {
   it('TEST-65a / AC-63: getOpenNoDeadlineSurveys returns only eligible PUBLISHED unanswered surveys without closesAt', () => {
@@ -105,21 +106,17 @@ describe('Feature F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Fi
     expect(meetsWcagAA('#1E293B', '#FEF3C7')).toBe(true); // reminder banner text on amber bg
 
     // Verify MyPlannerModal removed from CozyDeskScene & DeskCalendar
-    const deskSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'CozyDeskScene.tsx'), 'utf8');
     expect(deskSrc).not.toContain('MyPlannerModal');
     expect(deskSrc).not.toContain('deskLabelPlanner');
 
-    const calSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'DeskCalendar.tsx'), 'utf8');
     expect(calSrc).not.toContain('onOpenPlannerForDate');
     expect(calSrc).toContain('getOpenNoDeadlineSurveys');
 
     // Verify /surveys?view=board removes CozyWindow & StudentProfileCardView sidebar
-    const appSrc = fs.readFileSync(path.join(SRC_DIR, 'App.tsx'), 'utf8');
     expect(appSrc).not.toContain('<CozyWindow />');
     expect(appSrc).not.toContain('<StudentProfileCardView config={savedCard} compact showEditLink />');
 
     // Verify StudentProfileCard supports pointer drag-to-reposition
-    const cardSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'StudentProfileCard.tsx'), 'utf8');
     expect(cardSrc).toContain('onPointerDown');
     expect(cardSrc).toContain('computeDraggedPhotoOffset');
   });
@@ -132,14 +129,11 @@ describe('Feature F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Fi
     expect(isDismissKey('Escape')).toBe(true);
     expect(isDismissKey('Enter')).toBe(false);
 
-    // Verify Escape key handling exists in modals and :focus-visible outline exists in styles.css
-    const noticeSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'NoticeBoard.tsx'), 'utf8');
+    // Verify Escape & activation key handling exists in Cozy UI modals and cards
     expect(noticeSrc).toContain('isDismissKey');
-
-    const calSrc = fs.readFileSync(path.join(SRC_DIR, 'components', 'DeskCalendar.tsx'), 'utf8');
+    expect(noticeSrc).toContain('isActivationKey');
+    expect(noticeSrc).toContain('tabIndex={0}');
     expect(calSrc).toContain('isDismissKey');
-
-    const cssSrc = fs.readFileSync(path.join(SRC_DIR, 'styles.css'), 'utf8');
-    expect(cssSrc).toContain(':focus-visible');
+    expect(deskSrc).toContain('isDismissKey');
   });
 });

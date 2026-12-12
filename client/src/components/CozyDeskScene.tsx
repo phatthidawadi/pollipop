@@ -8,6 +8,7 @@ import {
   formatRemainingHoursMinutes,
   get24hReminderSurveys,
   getCalendarSurveyPins,
+  isDismissKey,
 } from '../cozySurveyHelpers';
 import {
   CoffeeMugProp,
@@ -28,7 +29,6 @@ import {
   hasCalendarActivity,
   loadCalendarConfig,
 } from './DeskCalendar';
-import { MyPlannerModal } from './MyPlannerModal';
 import { BoardSurveyItem } from './NoticeBoard';
 import { StudentCardConfig, StudentProfileCardView } from './StudentProfileCard';
 import './desk-scene.css';
@@ -117,8 +117,6 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
 
   const [isZooming, setIsZooming] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [plannerOpen, setPlannerOpen] = useState(false);
-  const [plannerInitialDate, setPlannerInitialDate] = useState<string | undefined>(undefined);
   const [cardModalOpen, setCardModalOpen] = useState(false);
   const [roomPrefs, setRoomPrefs] = useState<RoomPrefs>(() => loadRoomPrefs(user));
   const [roomModalOpen, setRoomModalOpen] = useState(() => !loadRoomPrefs(user).setupCompleted);
@@ -188,12 +186,15 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
     }, 250);
   };
 
-  const handleOpenNotebook = () => {
-    setPlannerInitialDate(undefined);
-    setPlannerOpen(true);
-  };
-
-  const previewTasks = calendarConfig.tasks.slice(0, 3);
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!isDismissKey(e.key)) return;
+      if (cardModalOpen) setCardModalOpen(false);
+      else if (roomModalOpen && roomPrefs.setupCompleted) setRoomModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cardModalOpen, roomModalOpen, roomPrefs.setupCompleted]);
 
   const previewSurveys = boardSurveys.slice(0, 3);
 
@@ -761,55 +762,6 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
           <span className="stage-plaque">{t('deskLabelCard')}</span>
         </button>
 
-        {/* 7. FRONT-RIGHT: OPEN TWO-PAGE SPIRAL NOTEBOOK ("MY PLANNER") */}
-        <button
-          type="button"
-          className="stage-obj stage-notebook"
-          onClick={handleOpenNotebook}
-          aria-label={t('deskLabelPlanner')}
-          data-testid="desk-notebook-btn"
-        >
-          <span className="stage-hover-pill">{t('deskLabelPlanner')}</span>
-          <div className="snb-open">
-            <div className="snb-rings" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-            </div>
-            <div className="snb-page left">
-              <div className="snb-title">{t('deskLabelPlanner')}</div>
-              {previewTasks.length > 0 ? (
-                previewTasks.map((tk) => (
-                  <div key={tk.id} className="snb-task-preview">
-                    <i className={`snb-chk ${tk.done ? 'done' : ''}`} />
-                    <span className={tk.done ? 'done' : ''}>{localizeSampleText(tk.title)}</span>
-                  </div>
-                ))
-              ) : (
-                <>
-                  <span className="snb-row" />
-                  <span className="snb-row short" />
-                </>
-              )}
-              <span className="snb-st-l" aria-hidden="true">
-                <PuffyLollipopCharm size={24} />
-              </span>
-            </div>
-            <div className="snb-ribbon" aria-hidden="true" />
-            <div className="snb-page right">
-              <div className="snb-sub">{lang === 'th' ? 'โน้ต' : 'Notes'}</div>
-              <span className="snb-row" />
-              <span className="snb-row short" />
-              <span className="snb-st-r" aria-hidden="true">
-                <PuffyStarCharm size={16} />
-                <PuffyWrappedCandyCharm size={22} tone="pink" />
-              </span>
-            </div>
-          </div>
-          <span className="stage-plaque">{t('deskLabelPlanner')}</span>
-        </button>
-
         {/* SUBTLE BOTTOM PROMPT */}
         <div className="stage-bottom-hint">
           <span className="swt-line" aria-hidden="true" />
@@ -938,18 +890,6 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
               <span className="mtile-ellipsis">{savedCard.displayName}</span>
             </button>
 
-            {/* My Planner Card */}
-            <button type="button" className="desk-mobile-tile" onClick={handleOpenNotebook}>
-              <div className="mtile-icon-box">
-                {isGamer ? <GamepadProp size={36} /> : <PuffyLollipopCharm size={32} />}
-              </div>
-              <strong>{t('deskLabelPlanner')}</strong>
-              <span>
-                {calendarConfig.tasks.filter((tk) => tk.done).length}/{calendarConfig.tasks.length}{' '}
-                {t('plannerDoneCount')}
-              </span>
-            </button>
-
             {/* Day / Night Lamp Card */}
             <button type="button" className="desk-mobile-tile" onClick={toggleTheme}>
               <div className="mtile-icon-box">
@@ -974,23 +914,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             navigate(`/surveys/${surveyId}`);
           }}
           onSave={(next) => setCalendarConfig(next)}
-          onOpenPlannerForDate={(dateKey) => {
-            setCalendarOpen(false);
-            setPlannerInitialDate(dateKey);
-            setPlannerOpen(true);
-          }}
           onClose={() => setCalendarOpen(false)}
-        />
-      )}
-
-      {/* My Planner Open Book Modal */}
-      {plannerOpen && (
-        <MyPlannerModal
-          user={user}
-          config={calendarConfig}
-          initialDate={plannerInitialDate}
-          onUpdate={(next) => setCalendarConfig(next)}
-          onClose={() => setPlannerOpen(false)}
         />
       )}
 
