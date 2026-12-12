@@ -392,10 +392,11 @@ All runtime configuration is injected via environment variables. Real credential
 
 | Variable Name | Layer | Default / Example Value | Purpose & Secret Handling |
 | :--- | :---: | :--- | :--- |
-| `DATABASE_URL` | `server/` | `postgresql://postgres:postgres@localhost:5432/pollipop?schema=public` (or `file:./dev.db` for local SQLite test runner) | Prisma database connection string. Injected via Cloud Run environment / Secret Manager in Lab 5. |
+| `DATABASE_URL` | `server/` | `postgresql://postgres:postgres@localhost:5432/pollipop?schema=public` | Prisma PostgreSQL 16 connection string. Injected via Cloud Run environment / Secret Manager in production. |
 | `PORT` | `server/` | `3000` (`8080` on Cloud Run) | HTTP listening port for the Express server. |
 | `CORS_ORIGIN` | `server/` | `http://localhost:5173` | Allowed frontend origin(s) for credentialed CORS requests. |
-| `DEMO_USER_PASSWORD` | `server/prisma/` | `Passw0rd123!` (local synthetic fallback) | Password hashed by `prisma/seed.ts` when provisioning the 4 demo accounts (`A-08`). Required explicitly in production. |
+| `SESSION_SECRET` | `server/` | `replace-with-strong-random-session-secret` | Cryptographic session secret (`NFR-05`). Injected via Cloud Run Secret Manager in production. |
+| `DEMO_USER_PASSWORD` | `server/prisma/` | `ChangeMeInDev123!` (local synthetic fallback) | Password hashed by `prisma/seed.ts` when provisioning the 6 seeded synthetic accounts (`A-08`). Required explicitly in production. |
 
 ### 3.2 Production Docker & Google Cloud Platform (GCP) Deployment Components
 1. **Container Packaging:** Multi-stage `Dockerfile` building the React Vite client (`client/dist`) and TypeScript Express server (`server/dist`), served as a unified container or tiered service.

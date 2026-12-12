@@ -2,7 +2,7 @@
 **Product Name:** Pollipop — University Review, Feedback, and Survey System  
 **Repository:** `https://github.com/phatthidawadi/pollipop`  
 **Live Deployment:** `https://sda0ec11f-4d7hbszvwq-as.a.run.app` (Cloud Run `sda0ec11f`, `asia-southeast1`, Cloud SQL PG 16 `sda0ec11f-pg`)  
-**Release Version:** `v3.0-final` (Final Delivery — 13 December 2026)  
+**Release Candidate:** `sprint-3-staging @ bf1027b` (Target production tag: `v3.0-final` upon Release PR → `main` — 13 December 2026)  
 **Team TH-024 (`No Mercy`):**  
 - **Student 1:** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (`67070505225`, `@phatthidawadi`)  
 - **Student 2:** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (`67070505220`, `@lmaybelgracel`)  
@@ -26,7 +26,7 @@ All features across Sprints 1–3 followed strict **Contract-Before-Code**, **Gi
    - RED (`3a026d8`): Added `client/src/f09b-hardening.test.ts` (`TEST-67`, `TEST-68a/b`) — verified failing before implementation.
    - GREEN (`6e6d1ee`): Implemented `client/src/requestResilience.ts`, `api.ts`, `AuthContext.tsx`, `App.tsx` — 20/20 client tests passing.
 4. **Peer Review Cycle (`PR #89`):** `@phatthidawadi` requested 2 real improvements (route `handleExportCsv` through `apiFetchRaw` for unified `401`/`NETWORK_ERROR` handling, and preserve active user session on transient `NETWORK_ERROR` in `refreshSession`) → addressed in `f0f5822` → CI green (`95/95`) → Approved & merged into `sprint-3-staging`.
-5. **Main Release:** Promoted via Final Release PR (`sprint-3-staging` → `main`, tagged `v3.0-final`) and auto-deployed to Cloud Run `sda0ec11f`.
+5. **Main Release (Pending):** Ready to promote via Final Release PR (`sprint-3-staging` → `main`, target tag `v3.0-final`) and auto-deploy to Cloud Run `sda0ec11f`.
 
 ---
 
@@ -67,25 +67,25 @@ Both team members used AI coding assistants (GitHub Copilot / Antigravity / Code
 | **NFR-02** | `bcrypt` ≥ 10 rounds, zero secrets in Git, CSV formula-injection guard (`=`, `+`, `-`, `@`) | `bcryptjs` 10 rounds verified (`$2a$`/`$2b$`); `.env` gitignored; `'=SUM(A1:A10)` sanitization verified in `TEST-62` & `TEST-69b`. | ✅ Met |
 | **NFR-03** | Atomic `$transaction`, DB unique `(surveyId, userId)` `409`, client double-submit lock | Concurrent `Promise.all` returns 1×`201` + 1×`409` (`TEST-37`); synchronous `createSubmitGuard` verified (`TEST-67`). | ✅ Met |
 | **NFR-04** | Structured Zod `400 VALIDATION_ERROR` (no stack trace), WCAG AA contrast ≥ 4.5:1 & keyboard nav | Verified across all endpoints (`TEST-11`, `TEST-24`, `TEST-48`, `TEST-57`, `TEST-64`); contrast ratios verified (`#2B1E2E`/`#FFF8FB` = 15.8:1, `#FFFFFF`/`#9D174D` = 7.7:1, `#1E293B`/`#FEF3C7` = 13.7:1) + `Enter`/`Space`/`Escape` (`TEST-65`, `TEST-66`). | ✅ Met |
-| **NFR-05** | Env-var config, `/api/health` & `/api/ready` `< 500 ms`, Cloud SQL durability across restarts/redeploys | `TEST-69a` measured `< 50 ms` locally/CI (target `< 500 ms`); live Cloud Run probes & post-redeploy Cloud SQL durability verified on `v3.0-final`. | ✅ Met |
+| **NFR-05** | Env-var config, `/api/health` & `/api/ready` `< 500 ms`, Cloud SQL durability across restarts/redeploys | `TEST-69a` measured `< 50 ms` on CI Postgres 16 (`sprint-3-staging @ bf1027b`, target `< 500 ms`); prior `v2.0-deliverable2` Cloud Run deployment verified live; `v3.0-final` Cloud Run probes & post-redeploy durability pending Release PR → `main`. | ✅ CI Met / ⏳ `v3.0-final` Deploy Pending |
 
 ---
 
 ## 6. Independent UAT & Re-Test Record (Lab 6 Continuity + Post-Sprint-1 Features)
 
-All Lab 6 Independent UAT cases originally executed by partner team **Pocket48** on Sprint 1 (`v1.0`) were re-verified alongside independent cross-teammate UAT of Sprint 2 & Sprint 3 features (`F-05`–`F-09`) on `sprint-3-staging @ bf1027b` / `v3.0-final`:
+All Lab 6 Independent UAT cases originally executed by partner team **Pocket48** on Sprint 1 (`v1.0`) were re-verified alongside independent cross-teammate UAT of Sprint 2 & Sprint 3 features (`F-05`–`F-09`) on `sprint-3-staging @ bf1027b` (pre-release verification for `v3.0-final`):
 
 | UAT Case ID | Feature / Origin | Test Scenario & Expected Outcome | Independent Tester | Version / Commit | Result |
 | :--- | :--- | :--- | :--- | :---: | :---: |
-| **UAT-01..04** | `F-01`–`F-04` (Lab 6 `Pocket48` reuse) | Login/Logout + back-button cache guard, create/publish survey, submit once, inspect own response, owner summary accuracy. | `@phatthidawadi` & `@lmaybelgracel` (re-test) | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-05** | `F-01` (Lab 6 `DEF-P-03` re-test) | Wrong password vs. unknown email both return identical generic `401` message (no user enumeration). | `@lmaybelgracel` | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-06** | `F-02`/`F-03` (Lab 6 `DEF-P-01`/`DEF-P-02` re-test) | Survey cards display `questionCount`; opening `/surveys/:id` when already answered or `CLOSED` shows read-only notice instead of interactive form. | `@phatthidawadi` | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-07** | `CR-01` (Lab 7 `closesAt`) | Survey past `closesAt` rejects submission with `409 SURVEY_EXPIRED` and marks `isExpired: true`. | `@lmaybelgracel` | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-08** | `F-05` (Draft Editing) | Owner edits `DRAFT` survey title/questions/department/`closesAt` via `PUT /api/surveys/:id`; post-publish edit blocked with `409 SURVEY_NOT_DRAFT`. | `@lmaybelgracel` (tested `@phatthidawadi`'s feature) | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-09** | `F-06` + `F-09a` (Anonymous & Cozy UI Polish) | `ANONYMOUS` submission stores `respondentId = null` and blocks duplicate `409`; Cozy UI `/surveys?view=board` is full-width without sidebar, `DeskCalendar` shows live deadline pins + `≤ 24h` urgent banner + open no-deadline surveys with zero mock planner tasks; profile photo drags smoothly in frame. | `@lmaybelgracel` (tested `@phatthidawadi`'s `F-09a`) | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-10** | `F-07` (Dept Eligibility & Extended Types) | `ENV` student excluded from `CPE`-only survey (`403 DEPARTMENT_INELIGIBLE`); `MULTIPLE_CHOICE` deduplicates selections; `SHORT_TEXT` enforces `≤ 1,000` chars and strips PII in summary. | `@lmaybelgracel` (tested `@phatthidawadi`'s `F-07`) | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-11** | `F-08` (CSV Export) | Owner downloads `summary` & `raw` CSV; formula `=SUM(A1:A10)` sanitized to `'=SUM(A1:A10)`; `ANONYMOUS` raw CSV outputs `Anonymous #N` with zero PII; non-owner/respondent gets `403`. | `@lmaybelgracel` (tested `@phatthidawadi`'s `F-08`) | `bf1027b` (`v3.0-final`) | ✅ Pass |
-| **UAT-12** | `F-09b` (Hardening & Resilience) | Rapid double-click on submit fires single request; `401` on JSON or CSV export redirects to `/login` with `"Session expired."`; network failure renders `"Connection error — please try again"` while preserving session state. | `@phatthidawadi` (tested `@lmaybelgracel`'s `F-09b`) | `bf1027b` (`v3.0-final`) | ✅ Pass |
+| **UAT-01..04** | `F-01`–`F-04` (Lab 6 `Pocket48` reuse) | Login/Logout + back-button cache guard, create/publish survey, submit once, inspect own response, owner summary accuracy. | `@phatthidawadi` & `@lmaybelgracel` (re-test) | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-05** | `F-01` (Lab 6 `DEF-P-03` re-test) | Wrong password vs. unknown email both return identical generic `401` message (no user enumeration). | `@lmaybelgracel` | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-06** | `F-02`/`F-03` (Lab 6 `DEF-P-01`/`DEF-P-02` re-test) | Survey cards display `questionCount`; opening `/surveys/:id` when already answered or `CLOSED` shows read-only notice instead of interactive form. | `@phatthidawadi` | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-07** | `CR-01` (Lab 7 `closesAt`) | Survey past `closesAt` rejects submission with `409 SURVEY_EXPIRED` and marks `isExpired: true`. | `@lmaybelgracel` | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-08** | `F-05` (Draft Editing) | Owner edits `DRAFT` survey title/questions/department/`closesAt` via `PUT /api/surveys/:id`; post-publish edit blocked with `409 SURVEY_NOT_DRAFT`. | `@lmaybelgracel` (tested `@phatthidawadi`'s feature) | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-09** | `F-06` + `F-09a` (Anonymous & Cozy UI Polish) | `ANONYMOUS` submission stores `respondentId = null` and blocks duplicate `409`; Cozy UI `/surveys?view=board` is full-width without sidebar, `DeskCalendar` shows live deadline pins + `≤ 24h` urgent banner + open no-deadline surveys with zero mock planner tasks; profile photo drags smoothly in frame. | `@lmaybelgracel` (tested `@phatthidawadi`'s `F-09a`) | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-10** | `F-07` (Dept Eligibility & Extended Types) | `ENV` student excluded from `CPE`-only survey (`403 DEPARTMENT_INELIGIBLE`); `MULTIPLE_CHOICE` deduplicates selections; `SHORT_TEXT` enforces `≤ 1,000` chars and strips PII in summary. | `@lmaybelgracel` (tested `@phatthidawadi`'s `F-07`) | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-11** | `F-08` (CSV Export) | Owner downloads `summary` & `raw` CSV; formula `=SUM(A1:A10)` sanitized to `'=SUM(A1:A10)`; `ANONYMOUS` raw CSV outputs `Anonymous #N` with zero PII; non-owner/respondent gets `403`. | `@lmaybelgracel` (tested `@phatthidawadi`'s `F-08`) | `sprint-3-staging @ bf1027b` | ✅ Pass |
+| **UAT-12** | `F-09b` (Hardening & Resilience) | Rapid double-click on submit fires single request; `401` on JSON or CSV export redirects to `/login` with `"Session expired."`; network failure renders `"Connection error — please try again"` while preserving session state. | `@phatthidawadi` (tested `@lmaybelgracel`'s `F-09b`) | `sprint-3-staging @ bf1027b` | ✅ Pass |
 
 ---
 
@@ -107,7 +107,7 @@ All Lab 6 Independent UAT cases originally executed by partner team **Pocket48**
 
 | Debt ID | Area | Description & Impact | Mitigation / Future Action | Severity |
 | :--- | :--- | :--- | :--- | :---: |
-| **TD-01** | Local Dev DB Parity | Local Windows development sometimes runs SQLite (`file:./dev.db`) while production & CI run PostgreSQL 16 (`TEXT[]` arrays). | CI (`ci-docker.yml`) and `docker compose` always test against PostgreSQL 16; `f09c-e2e-regression.test.ts` runs unskipped on CI Postgres 16. | Low |
+| **TD-01** | Local PostgreSQL Service Dependency | `server/prisma/schema.prisma` targets `provider = "postgresql"` exclusively (using PostgreSQL `TEXT[]` arrays for `MULTIPLE_CHOICE`), so developer machines without a running local PostgreSQL 16 service cannot execute `server/tests/*` directly on the host. | Run full server integration tests via `docker compose` (PostgreSQL 16) or GitHub Actions `CI (Tests & Docker)` PostgreSQL 16 service (`78/78` server tests passing, 0 skipped). | Low |
 | **TD-02** | Self-Registration UI Preview | Login screen includes a client-only registration preview tab (`A-01` explicitly excludes public self-registration in favor of institutional seeded accounts). | Clearly labeled as preview-only; never mutates backend auth or bypasses RBAC. | Low |
 | **TD-03** | Automated Browser Contrast Scanner | WCAG AA contrast (`≥ 4.5:1`) is verified via deterministic hex contrast ratio assertions (`TEST-65c`) and manual inspection rather than full axe-core Playwright runs in CI. | Core text/surface/button/banner pairs are regression-tested in `f09a-a11y-polish.test.ts`. | Low |
 
@@ -120,4 +120,4 @@ All Lab 6 Independent UAT cases originally executed by partner team **Pocket48**
 - [x] **Automated Regression Suite Green on PostgreSQL 16:** **98/98** tests passing (`78` server + `20` client, 0 skipped, 0 failed) + deploy/release stub tests + multi-stage Docker build.
 - [x] **Independent UAT & Defect Closure:** All Lab 6 `Pocket48` defects closed and re-tested; all Sprint 2–3 features independently cross-tested with zero open P0/P1 defects.
 - [x] **Security, Privacy & Secret Hygiene:** Real server-side auth/RBAC/ownership isolation, `ANONYMOUS` decoupling, CSV formula-injection guard, and zero committed secrets/PDFs.
-- [x] **Production Cloud Run & Cloud SQL Durability:** Verified reproducible deployment via `main` → `Deploy demo` workflow (`v3.0-final`), live `/api/health` & `/api/ready`, and Cloud SQL data persistence across redeploy.
+- [ ] **Production Cloud Run & Cloud SQL Durability (`v3.0-final` — Pending Release PR → `main`):** Merge Release PR (`sprint-3-staging` → `main`), tag `v3.0-final`, confirm `Deploy demo` succeeds on `sda0ec11f`, and record live `/api/health`, `/api/ready`, and Cloud SQL data persistence across redeploy in the Final Delivery PDF.

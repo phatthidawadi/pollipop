@@ -97,9 +97,9 @@
 ### 2.2 Feature `F-09`: Edge-Case Hardening, Accessibility & Full Regression (`NFR-01`–`NFR-05`)
 * **Linked Requirements:** `NFR-01`, `NFR-02`, `NFR-03`, `NFR-04`, `NFR-05`
 * **Dependencies:** All Sprint 1 & Sprint 2 features
-* **Final Status (`v3.0-final`):** **Implemented & Verified** across PR #88 (`F-09a`), PR #89 (`F-09b`), and PR #90 (`F-09c`). All `AC-63`–`AC-67` / `TEST-65`–`TEST-69` pass on `sprint-3-staging` (`98/98` automated tests on PostgreSQL 16 CI).
+* **Staging Verification Status (`sprint-3-staging @ bf1027b`):** **Implemented & Verified** across PR #88 (`F-09a`), PR #89 (`F-09b`), and PR #90 (`F-09c`). All `AC-63`–`AC-67` / `TEST-65`–`TEST-69` pass on `sprint-3-staging` (`98/98` automated tests on PostgreSQL 16 CI). Production release (`v3.0-final`) pending final Release PR `sprint-3-staging` → `main`.
 
-#### Sub-features & ACs (Contracted, Not Yet Implemented)
+#### Sub-features & ACs (Implemented & Verified)
 
 **F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Final Polish**
 * **Backend / Schema Impact:** No backend API or database schema changes required.
@@ -115,12 +115,12 @@
 * Double-submit protection on client: disable submit button on first click until response resolves.
 * Session timeout: if `GET /api/auth/me` returns `401` during active use, redirect to `/login` with toast "Session expired."
 * Network retry: on network error (fetch exception), display inline error "Connection error — please try again" without crashing UI state.
-* **AC-65 / TEST-67 (Planned):** Rapid double-click on submit sends only one request (button disabled after first click).
-* **AC-66 / TEST-68 (Planned):** `401` response on any authenticated API call redirects to `/login` with `"Session expired."` toast, and network failure (`fetch` exception) renders inline `"Connection error — please try again"` without crashing UI state.
+* **AC-65 / TEST-67:** Rapid double-click on submit sends only one request (button disabled after first click).
+* **AC-66 / TEST-68:** `401` response on any authenticated API call redirects to `/login` with `"Session expired."` toast, and network failure (`fetch` exception) renders inline `"Connection error — please try again"` without crashing UI state.
 
 **F-09c: Full End-to-End Regression Suite**
 * Automated E2E test covering: login as OWNER → create survey with MULTIPLE_CHOICE + SHORT_TEXT + closesAt → publish → login as RESPONDENT (correct dept) → submit answers → login as OWNER → view summary → export CSV.
-* **AC-67 / TEST-69 (Planned):** Full E2E regression suite passes on `main` before Deliverable 3 submission.
+* **AC-67 / TEST-69:** Full 3-sprint E2E regression suite passes on PostgreSQL 16 CI (`PR #90` / `bf1027b`) and will be re-verified on `main` (`v3.0-final`) prior to Final Delivery submission.
 
 ---
 
@@ -128,9 +128,9 @@
 
 | Feature / Defect | Current Status | Remaining Action | Owner | Target Date |
 | :--- | :---: | :--- | :--- | :---: |
-| `F-08` CSV Export | ✅ Delivered (`main @ dfc8f96` / `v2.0-deliverable2`) | Include in `F-09c` full E2E regression suite on `v3.0-final` | `@phatthidawadi` | 13 Dec 2026 |
-| `F-09a` WCAG AA, Keyboard & Cozy UI Final Polish | ✅ Delivered (PR #88 / `70e906d`) | Verified `TEST-65`, `TEST-66` on CI; included in `v3.0-final` release | `@phatthidawadi` | 12 Dec 2026 |
-| `F-09b` Race Condition / Session Timeout / Network Retry | ✅ Delivered (PR #89 / `f0f5822`) | Verified `TEST-67`, `TEST-68` on CI; included in `v3.0-final` release | `@lmaybelgracel` | 12 Dec 2026 |
+| `F-08` CSV Export | ✅ Delivered (`main @ dfc8f96` / `v2.0-deliverable2`) | Included & verified in `F-09c` full 3-sprint E2E regression suite (`PR #90` / `bf1027b`) | `@phatthidawadi` | 12 Dec 2026 |
+| `F-09a` WCAG AA, Keyboard & Cozy UI Final Polish | ✅ Delivered (PR #88 / `70e906d`) | Verified `TEST-65`, `TEST-66` on CI; ready for Release PR → `main` (`v3.0-final`) | `@phatthidawadi` | 12 Dec 2026 |
+| `F-09b` Race Condition / Session Timeout / Network Retry | ✅ Delivered (PR #89 / `f9b1cc8`) | Verified `TEST-67`, `TEST-68` on CI; ready for Release PR → `main` (`v3.0-final`) | `@lmaybelgracel` | 12 Dec 2026 |
 | `F-09c` Full E2E Regression Suite | ✅ Delivered (PR #90 / `bf1027b`) | Verified `TEST-69a/b/c` on CI Postgres 16 (`98/98` passed, 0 skipped) | `@phatthidawadi` | 12 Dec 2026 |
 | Final Docs (`v1.3`), `README.md`, QA/DoD & Release `v3.0-final` | 🔄 In Progress (Issue #87) | Merge docs PR → Release PR `sprint-3-staging` → `main` → tag `v3.0-final` → Cloud Run verify → Final PDF & Demo Video | Both | 13 Dec 2026 |
 
@@ -141,7 +141,7 @@
 - [x] All `F-08` ACs (AC-57–AC-62) pass automated tests on `main` (`dfc8f96` / `v2.0-deliverable2`).
 - [x] `F-09a`: Mock planner removed, live `DeskCalendar` survey deadline reminders, full-width `NoticeBoard`, direct drag-to-reposition photo framing, WCAG AA contrast ratio ≥ 4.5:1 on interactive elements, and keyboard nav verified (`TEST-65`, `TEST-66` — PR #88).
 - [x] `F-09b`: Double-submit guard, `401` session-expiry redirect, and network retry error handling implemented and tested (`TEST-67`, `TEST-68` — PR #89).
-- [x] `F-09c`: Full 3-sprint E2E regression suite passes on PostgreSQL 16 CI (`TEST-69a/b/c` — PR #90, 98/98 passed) and verified on live Cloud Run URL on `v3.0-final`.
+- [x] `F-09c`: Full 3-sprint E2E regression suite passes on PostgreSQL 16 CI (`TEST-69a/b/c` — PR #90 / `bf1027b`, 98/98 passed). Live Cloud Run verification on `v3.0-final` pending final Release PR → `main`.
 - [x] `docs/traceability.md` complete (`v1.3`) — every requirement `FR-01`–`FR-16`, `BR-01`–`BR-13`, `NFR-01`–`NFR-05` backed by passing test evidence.
 - [ ] Final release tagged on `main` and auto-deployed to `sda0ec11f` Cloud Run.
 - [ ] Combined PDF report (Deliverable 3) submitted on LEB2 before 13 December 23:59.

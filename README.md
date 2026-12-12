@@ -67,6 +67,7 @@ All demo accounts are provisioned idempotently via `server/prisma/seed.ts` (`pri
 | `DATABASE_URL` | Yes | `postgresql://postgres:postgres@localhost:5432/pollipop?schema=public` | PostgreSQL 16 connection string (injected via Secret Manager on Cloud Run). |
 | `PORT` | No | `3000` (`8080` on Cloud Run) | HTTP listen port for Express server. |
 | `CORS_ORIGIN` | No | `http://localhost:5173` | Allowed frontend origin for credentialed requests. |
+| `SESSION_SECRET` | Yes (prod) | `replace-with-strong-random-session-secret` | Cryptographic secret used for session signing/security configuration (injected via Secret Manager on Cloud Run). |
 | `DEMO_USER_PASSWORD` | Yes (prod) | `ChangeMeInDev123!` | Synthetic password hashed with `bcryptjs` by `prisma/seed.ts`. |
 
 ---
