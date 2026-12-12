@@ -102,6 +102,7 @@
 #### Sub-features & ACs (Contracted, Not Yet Implemented)
 
 **F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Final Polish**
+* **Backend / Schema Impact:** No backend API or database schema changes required.
 * **Dependency note:** Cozy UI integration (`codex/cozy-ui-preview` → `sprint-2-staging`, live `NoticeBoard` & `DeskCalendar`, and 24h in-app reminder) was delivered in **`F-06` (Sprint 2, `v2.0-deliverable2`)**. `F-09a` completes final UX/accessibility refinement:
   1. **Remove Mock Planner & Upgrade `DeskCalendar` Survey Reminders:** Remove `MyPlannerModal` entry points and hardcoded mock planner tasks from the desk and calendar. `DeskCalendar` shows live survey deadlines (`closesAt` pins), a section for open surveys without deadlines, and an urgent `≤ 24h` reminder indicator for unanswered eligible surveys with direct navigation to `/surveys/:id`.
   2. **Full-Width NoticeBoard (`/surveys?view=board`):** Remove `CozyWindow` and `StudentProfileCardView` sidebar from `/surveys?view=board` so `NoticeBoard` uses the full viewport width cleanly on both desktop and mobile while preserving search, category filters, board/list toggle, back-to-desk button, and Sprint 1 `"View My Submission"` continuity.
@@ -115,7 +116,7 @@
 * Session timeout: if `GET /api/auth/me` returns `401` during active use, redirect to `/login` with toast "Session expired."
 * Network retry: on network error (fetch exception), display inline error "Connection error — please try again" without crashing UI state.
 * **AC-65 / TEST-67 (Planned):** Rapid double-click on submit sends only one request (button disabled after first click).
-* **AC-66 / TEST-68 (Planned):** 401 response on any authenticated API call triggers redirect to `/login`.
+* **AC-66 / TEST-68 (Planned):** `401` response on any authenticated API call redirects to `/login` with `"Session expired."` toast, and network failure (`fetch` exception) renders inline `"Connection error — please try again"` without crashing UI state.
 
 **F-09c: Full End-to-End Regression Suite**
 * Automated E2E test covering: login as OWNER → create survey with MULTIPLE_CHOICE + SHORT_TEXT + closesAt → publish → login as RESPONDENT (correct dept) → submit answers → login as OWNER → view summary → export CSV.
@@ -137,9 +138,9 @@
 
 ## 4. Definition of Done (Sprint 3 — target 13 December 2026)
 
-- [ ] All `F-08` ACs (AC-57–AC-62) pass automated tests on `main`.
-- [ ] `F-09a`: Cozy UI merged, contrast ratio ≥ 4.5:1 on all interactive elements, keyboard nav verified.
-- [ ] `F-09b`: Double-submit guard and session-expiry redirect implemented and tested.
+- [x] All `F-08` ACs (AC-57–AC-62) pass automated tests on `main` (`dfc8f96` / `v2.0-deliverable2`).
+- [ ] `F-09a`: Mock planner removed, live `DeskCalendar` survey deadline reminders, full-width `NoticeBoard`, direct drag-to-reposition photo framing, WCAG AA contrast ratio ≥ 4.5:1 on interactive elements, and keyboard nav verified (`TEST-65`, `TEST-66`).
+- [ ] `F-09b`: Double-submit guard, `401` session-expiry redirect, and network retry error handling implemented and tested (`TEST-67`, `TEST-68`).
 - [ ] `F-09c`: Full E2E regression suite passes on live Cloud Run URL.
 - [ ] `docs/traceability.md` complete — no requirement listed as "Done" without corresponding passing test evidence.
 - [ ] Final release tagged on `main` and auto-deployed to `sda0ec11f` Cloud Run.
