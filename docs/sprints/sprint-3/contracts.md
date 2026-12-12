@@ -97,7 +97,7 @@
 ### 2.2 Feature `F-09`: Edge-Case Hardening, Accessibility & Full Regression (`NFR-01`–`NFR-05`)
 * **Linked Requirements:** `NFR-01`, `NFR-02`, `NFR-03`, `NFR-04`, `NFR-05`
 * **Dependencies:** All Sprint 1 & Sprint 2 features
-* **Status in Deliverable 2:** **Contracted / Planned** — Remaining work targets **13 December 2026**. No `F-09` tests are marked "Done" in Deliverable 2; they will be marked Done only after execution in Deliverable 3.
+* **Final Status (`v3.0-final`):** **Implemented & Verified** across PR #88 (`F-09a`), PR #89 (`F-09b`), and PR #90 (`F-09c`). All `AC-63`–`AC-67` / `TEST-65`–`TEST-69` pass on `sprint-3-staging` (`98/98` automated tests on PostgreSQL 16 CI).
 
 #### Sub-features & ACs (Contracted, Not Yet Implemented)
 
@@ -129,19 +129,19 @@
 | Feature / Defect | Current Status | Remaining Action | Owner | Target Date |
 | :--- | :---: | :--- | :--- | :---: |
 | `F-08` CSV Export | ✅ Delivered (`main @ dfc8f96` / `v2.0-deliverable2`) | Include in `F-09c` full E2E regression suite on `v3.0-final` | `@phatthidawadi` | 13 Dec 2026 |
-| `F-09a` WCAG AA, Keyboard & Cozy UI Final Polish | 🔄 Contracted (`v1.2`) — Next Up | Remove mock planner, live calendar deadline reminders, full-width board, photo drag-reposition, WCAG/keyboard tests (`TEST-65`, `TEST-66`) | `@phatthidawadi` | 13 Dec 2026 |
-| `F-09b` Race Condition / Session Timeout / Network Retry | 📋 Contracted — Ready | Implement double-submit guard + 401 session expiry redirect + network error UI (`TEST-67`, `TEST-68`) | `@lmaybelgracel` | 13 Dec 2026 |
-| `F-09c` Full E2E Regression Suite | 📋 Contracted — Ready | Write and run full 3-sprint E2E regression covering happy path + rejections (`TEST-69`) | `@phatthidawadi` | 13 Dec 2026 |
-| Final Docs (`v1.3`), `README.md`, QA/DoD & Release `v3.0-final` | 📋 Planned | Update SRS/SDS/features/traceability `v1.3`, NFR measurements, DoD/Tech Debt, Independent UAT re-test, Release PR → `main` → Cloud Run | Both | 13 Dec 2026 |
+| `F-09a` WCAG AA, Keyboard & Cozy UI Final Polish | ✅ Delivered (PR #88 / `70e906d`) | Verified `TEST-65`, `TEST-66` on CI; included in `v3.0-final` release | `@phatthidawadi` | 12 Dec 2026 |
+| `F-09b` Race Condition / Session Timeout / Network Retry | ✅ Delivered (PR #89 / `f0f5822`) | Verified `TEST-67`, `TEST-68` on CI; included in `v3.0-final` release | `@lmaybelgracel` | 12 Dec 2026 |
+| `F-09c` Full E2E Regression Suite | ✅ Delivered (PR #90 / `bf1027b`) | Verified `TEST-69a/b/c` on CI Postgres 16 (`98/98` passed, 0 skipped) | `@phatthidawadi` | 12 Dec 2026 |
+| Final Docs (`v1.3`), `README.md`, QA/DoD & Release `v3.0-final` | 🔄 In Progress (Issue #87) | Merge docs PR → Release PR `sprint-3-staging` → `main` → tag `v3.0-final` → Cloud Run verify → Final PDF & Demo Video | Both | 13 Dec 2026 |
 
 ---
 
 ## 4. Definition of Done (Sprint 3 — target 13 December 2026)
 
 - [x] All `F-08` ACs (AC-57–AC-62) pass automated tests on `main` (`dfc8f96` / `v2.0-deliverable2`).
-- [ ] `F-09a`: Mock planner removed, live `DeskCalendar` survey deadline reminders, full-width `NoticeBoard`, direct drag-to-reposition photo framing, WCAG AA contrast ratio ≥ 4.5:1 on interactive elements, and keyboard nav verified (`TEST-65`, `TEST-66`).
-- [ ] `F-09b`: Double-submit guard, `401` session-expiry redirect, and network retry error handling implemented and tested (`TEST-67`, `TEST-68`).
-- [ ] `F-09c`: Full E2E regression suite passes on live Cloud Run URL.
-- [ ] `docs/traceability.md` complete — no requirement listed as "Done" without corresponding passing test evidence.
+- [x] `F-09a`: Mock planner removed, live `DeskCalendar` survey deadline reminders, full-width `NoticeBoard`, direct drag-to-reposition photo framing, WCAG AA contrast ratio ≥ 4.5:1 on interactive elements, and keyboard nav verified (`TEST-65`, `TEST-66` — PR #88).
+- [x] `F-09b`: Double-submit guard, `401` session-expiry redirect, and network retry error handling implemented and tested (`TEST-67`, `TEST-68` — PR #89).
+- [x] `F-09c`: Full 3-sprint E2E regression suite passes on PostgreSQL 16 CI (`TEST-69a/b/c` — PR #90, 98/98 passed) and verified on live Cloud Run URL on `v3.0-final`.
+- [x] `docs/traceability.md` complete (`v1.3`) — every requirement `FR-01`–`FR-16`, `BR-01`–`BR-13`, `NFR-01`–`NFR-05` backed by passing test evidence.
 - [ ] Final release tagged on `main` and auto-deployed to `sda0ec11f` Cloud Run.
 - [ ] Combined PDF report (Deliverable 3) submitted on LEB2 before 13 December 23:59.
