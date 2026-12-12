@@ -1,7 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../i18n';
-import { filterNoticeBoardSurveys } from '../cozySurveyHelpers';
+import {
+  filterNoticeBoardSurveys,
+  isActivationKey,
+  isDismissKey,
+} from '../cozySurveyHelpers';
 import {
   PuffyBowCharm,
   PuffyHeartCharm,
@@ -106,6 +110,15 @@ export const NoticeBoard: React.FC<{
   const [categoryFilter, setCategoryFilter] = useState<CategoryId>('all');
   const [viewMode, setViewMode] = useState<'board' | 'list'>('board');
   const [selectedSurvey, setSelectedSurvey] = useState<BoardSurveyItem | null>(null);
+
+  useEffect(() => {
+    if (!selectedSurvey) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isDismissKey(e.key)) setSelectedSurvey(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedSurvey]);
 
   const eligibleSurveys = useMemo(
     () => filterNoticeBoardSurveys(surveys, userDepartment),
@@ -252,7 +265,7 @@ export const NoticeBoard: React.FC<{
                     className={`ref-pinned-note ${paperTheme} ${tiltClass}`}
                     onClick={() => setSelectedSurvey(s)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
+                      if (isActivationKey(e.key)) {
                         e.preventDefault();
                         setSelectedSurvey(s);
                       }

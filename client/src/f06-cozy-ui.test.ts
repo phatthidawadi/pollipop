@@ -142,7 +142,7 @@ describe('Feature F-06: Cozy UI Real-Data Wiring, Calendar Pins & 24h In-App Rem
       },
     ];
 
-    const pins = getCalendarSurveyPins(surveys, 'CPE');
+    const pins = getCalendarSurveyPins(surveys, 'CPE', NOW_MS);
     expect(pins).toHaveLength(2);
     expect(pins[0].surveyId).toBe('s-cal-active');
     expect(pins[0].pinTone).toBe('active');

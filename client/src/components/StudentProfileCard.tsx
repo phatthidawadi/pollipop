@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UserProfile } from '../AuthContext';
 import { useLanguage } from '../i18n';
+import { computeDraggedPhotoOffset } from '../cozySurveyHelpers';
 import {
   PuffyBowCharm,
   PuffyHeartCharm,
@@ -248,6 +249,7 @@ export const StudentProfileCardView: React.FC<{
   selectedStickerId?: string | null;
   onSelectSticker?: (id: string | null) => void;
   onMoveSticker?: (id: string, x: number, y: number) => void;
+  onDragPhoto?: (x: number, y: number) => void;
 }> = ({
   config,
   compact = false,
@@ -256,11 +258,60 @@ export const StudentProfileCardView: React.FC<{
   selectedStickerId = null,
   onSelectSticker,
   onMoveSticker,
+  onDragPhoto,
 }) => {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const canvasRef = useRef<HTMLDivElement | null>(null);
+  const photoBoxRef = useRef<HTMLDivElement | null>(null);
   const draggingIdRef = useRef<string | null>(null);
+  const photoDragRef = useRef<{
+    pointerId: number;
+    startClientX: number;
+    startClientY: number;
+    startPhotoX: number;
+    startPhotoY: number;
+  } | null>(null);
+
+  const handlePhotoPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactive || !config.photoDataUrl || !onDragPhoto) return;
+    e.stopPropagation();
+    photoDragRef.current = {
+      pointerId: e.pointerId,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startPhotoX: config.photoX,
+      startPhotoY: config.photoY,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePhotoPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!interactive || !photoDragRef.current || !photoBoxRef.current || !onDragPhoto) return;
+    if (photoDragRef.current.pointerId !== e.pointerId) return;
+    const rect = photoBoxRef.current.getBoundingClientRect();
+    const deltaX = e.clientX - photoDragRef.current.startClientX;
+    const deltaY = e.clientY - photoDragRef.current.startClientY;
+    const next = computeDraggedPhotoOffset(
+      photoDragRef.current.startPhotoX,
+      photoDragRef.current.startPhotoY,
+      deltaX,
+      deltaY,
+      rect.width,
+      rect.height
+    );
+    onDragPhoto(next.x, next.y);
+  };
+
+  const handlePhotoPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!photoDragRef.current) return;
+    photoDragRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore if not captured
+    }
+  };
 
   const accent = config.accentColor || CARD_PRESETS[config.preset]?.accent || '#E66AA3';
 
@@ -342,13 +393,29 @@ export const StudentProfileCardView: React.FC<{
             <div className="collectible-main">
               {/* Left Vertical Photo Frame */}
               <div className={`collectible-photo-wrap pframe-${config.photoFrame}`}>
-                <div className="collectible-photo-box">
+                <div
+                  ref={photoBoxRef}
+                  className="collectible-photo-box"
+                  onPointerDown={handlePhotoPointerDown}
+                  onPointerMove={handlePhotoPointerMove}
+                  onPointerUp={handlePhotoPointerUp}
+                  onPointerCancel={handlePhotoPointerUp}
+                  style={
+                    interactive && config.photoDataUrl
+                      ? { cursor: 'grab', touchAction: 'none' }
+                      : undefined
+                  }
+                  data-testid="profile-photo-drag-frame"
+                >
                   {config.photoDataUrl ? (
                     <img
                       src={config.photoDataUrl}
                       alt={config.displayName}
+                      draggable={false}
                       style={{
                         transform: `translate(${config.photoX}%, ${config.photoY}%) scale(${config.photoZoom})`,
+                        userSelect: 'none',
+                        pointerEvents: 'none',
                       }}
                     />
                   ) : (
@@ -560,6 +627,7 @@ export const StudentProfileEditorPage: React.FC<{ user: UserProfile }> = ({ user
           photoX: 0,
           photoY: 0,
         }));
+        setActiveTab('photo');
       }
     };
     reader.readAsDataURL(file);
@@ -714,6 +782,7 @@ export const StudentProfileEditorPage: React.FC<{ user: UserProfile }> = ({ user
                 if (id) setActiveTab('stickers');
               }}
               onMoveSticker={handleMoveSticker}
+              onDragPhoto={(x, y) => updateDraft((prev) => ({ ...prev, photoX: x, photoY: y }))}
             />
           </div>
           <p className="profile-storage-note">{t('profileStorageNote')}</p>

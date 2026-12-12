@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.2 (Updated for Deliverable 2 — `F-05` Draft Editing, `F-06` Cozy UI & Anonymous Flow, `F-07` Dept Eligibility & Extended Question Types, `F-08` CSV Export)  
+**Document Version:** 1.3 (Final Delivery — Complete Sprints 1–3 Architecture including `F-09a` WCAG/Cozy UI Polish, `F-09b` Client Resilience, and `F-09c` Full E2E Regression)  
 
 ---
 
@@ -317,7 +317,7 @@ The frontend application (`client/`) enforces consistent navigation and state ha
 | :--- | :---: | :--- | :--- |
 | **Login View**<br>`/login` | Public / Unauthenticated | Email and password login form. Redirects authenticated `OWNER` to `/owner/surveys` and `RESPONDENT` to `/surveys`. | - **Validation:** Client checks non-empty email/password before dispatch.<br>- **Loading:** Disables submit button while awaiting `POST /api/auth/login`.<br>- **Error:** Renders a banner (`role="alert"`) on `400`/`401` responses. |
 | **Owner Dashboard**<br>`/owner/surveys` | `OWNER` | Lists surveys created by the logged-in owner with status badges (`DRAFT`, `PUBLISHED`, `CLOSED`), `targetDepartment`, `questionCount`, optional `closesAt` / `isExpired` deadline badge, response counts, and actions to Create, Edit (`DRAFT` only), Publish, Close, or View Summary. | - **Loading:** Displays loading indicator while fetching `GET /api/surveys`.<br>- **Empty:** Displays an empty-state callout with a link to create the first survey when 0 surveys exist.<br>- **Error:** Displays actionable error banner on `403`/`409` state transition or `SURVEY_DEADLINE_PASSED` failures. |
-| **Survey Builder**<br>`/owner/surveys/new` | `OWNER` | Dynamic form to author survey `title`, `description`, `mode`, `targetDepartment` (`All Departments` / `CPE` / `ECE` / `ISE` / `CRE`), optional `closesAt` deadline (`datetime-local` $\rightarrow$ ISO-8601 UTC), and `1..50` questions (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `RATING`, `SHORT_TEXT`, plus `required` flag). | - **Validation:** Validates title length, question text, option counts (`2..10` for choice types), and future `closesAt`; maps server `details[].field` dot-paths (`questions.0.options`, `closesAt`) to inline alerts. |
+| **Survey Builder**<br>`/owner/surveys/new` | `OWNER` | Dynamic form to author survey `title`, `description`, `mode`, `targetDepartment` (`All Departments` / `CPE` / `ECE` / `ISE` / `CRE`), optional `closesAt` deadline (`datetime-local` → ISO-8601 UTC), and `1..50` questions (`SINGLE_CHOICE`, `MULTIPLE_CHOICE`, `RATING`, `SHORT_TEXT`, plus `required` flag). | - **Validation:** Validates title length, question text, option counts (`2..10` for choice types), and future `closesAt`; maps server `details[].field` dot-paths (`questions.0.options`, `closesAt`) to inline alerts. |
 | **Edit Draft Survey**<br>`/owner/surveys/:id/edit` | `OWNER` (Survey Owner) | Pre-populated form for editing a `DRAFT` survey (`PUT /api/surveys/:id`), supporting question reordering (`↑/↓`), `targetDepartment`, `closesAt`, and all 4 question types. Locks form via `getEditSurveyLockState` if `status !== 'DRAFT'`. | - **Non-Draft Lock:** Renders lock notice `"Only draft surveys can be edited."` and disables `<fieldset>` for `PUBLISHED`/`CLOSED` surveys.<br>- **Error:** Surfaces `409 SURVEY_NOT_DRAFT`, `403 FORBIDDEN`, or `400 VALIDATION_ERROR`. |
 | **Owner Summary View**<br>`/owner/surveys/:id/summary` | `OWNER` (Survey Owner) | Displays `totalResponses`, option counts/percentages for `SINGLE_CHOICE` & `MULTIPLE_CHOICE` (`"Select all that apply"`, sum may exceed 100%), `averageRating` (2 decimals) + distribution for `RATING`, PII-free `shortTextAnswers` list for `SHORT_TEXT`, and **Export Summary CSV** / **Export Raw CSV** download buttons (`F-08`). | - **Empty (0 Responses):** Renders `totalResponses: 0`, `0%` option bars, and `"No ratings yet (0.00)"` without division-by-zero errors (`AC-31`).<br>- **Error:** Displays `403 Forbidden` message if accessed by non-owner, or inline `"Export failed — please try again."` on CSV export errors. |
 | **Respondent Survey List**<br>`/surveys` | `RESPONDENT` | Cozy UI workspace (`CozyDeskScene` with filtered mini-monitor, `NoticeBoard` with status/deadline modal, `DeskCalendar` deadline pins) + 24-hour in-app reminder banner for unanswered `PUBLISHED` surveys expiring within 24h. Displays department-eligible `PUBLISHED`/`CLOSED` surveys with completion badges and `/responses/:responseId` links. | - **Loading:** Shows loading state while querying `GET /api/surveys`.<br>- **Empty:** Displays empty board state when no eligible surveys are available. |
@@ -371,21 +371,34 @@ All API errors return a standard JSON structure adhering to `NFR-04` and never l
 3. **Current-User Retrieval & Cache Prevention:** Every protected endpoint invokes `requireAuth`, which looks up `pollipop_sid` in the `Session` table, verifies `expiresAt > now`, attaches `req.user` (excluding `passwordHash`), and sets `Cache-Control: no-store, no-cache, must-revalidate, proxy-revalidate` and `Pragma: no-cache`.
 4. **Logout & Back-Button Protection:** `POST /api/auth/logout` deletes the session row from the database and clears the `pollipop_sid` cookie. On the client, a global `window.addEventListener('pageshow', ...)` listener re-verifies session state with `GET /api/auth/me` on browser history navigation (`event.persisted` or back/forward traversal) and immediately redirects to `/login` if unauthenticated (`AC-38`).
 
+### 2.5 Sprint 3 Client Resilience, Accessibility & Cozy UI Final Polish (`F-09a` & `F-09b`)
+1. **Unified Raw & JSON Transport Resilience (`client/src/api.ts`, `client/src/requestResilience.ts`):**
+   - `apiFetchRaw(path, options)` wraps `fetch(...)` with `credentials: 'include'`, `cache: 'no-store'`, structured `NETWORK_ERROR` translation (`"Connection error — please try again"`), and a global `401` unauthorized callback (`registerUnauthorizedHandler`, skipping `/api/auth/login` and `/api/auth/logout`).
+   - Both `apiRequest<T>()` (JSON endpoints) and `SurveySummaryPage.handleExportCsv()` (CSV binary downloads) route through `apiFetchRaw`, ensuring every authenticated API call consistently handles session expiry and offline errors without crashing UI state.
+2. **Double-Submit Protection & Session Preservation (`AuthContext.tsx`, `App.tsx`):**
+   - `createSubmitGuard()` provides a synchronous in-flight lock wired into `LoginPage`, `CreateSurveyPage`, `EditSurveyPage`, and `TakeSurveyPage` alongside `disabled={submitting}` so rapid double-clicks emit strictly one HTTP request (`AC-65` / `TEST-67`).
+   - On `401` during an active session, `AuthContext` clears `user` (triggering `ProtectedRoute` redirect to `/login`) and surfaces `"Session expired."` (`data-testid="session-expired-toast"`, `AC-66` / `TEST-68`). On transient `NETWORK_ERROR` during background `refreshSession`, `AuthContext` preserves the active `user` state rather than logging the user out.
+3. **WCAG AA Accessibility, Keyboard Navigation & Cozy UI Polish (`F-09a`):**
+   - Removed unused `MyPlannerModal.tsx` and default mock planner tasks (`tasks: []`); `DeskCalendarModal` displays live survey deadline pins, an urgent `≤ 24h` reminder card (`calendar-urgent-24h`), and open surveys without deadlines (`calendar-no-deadline-surveys`) with direct navigation to `/surveys/:id`.
+   - `/surveys?view=board` renders full-width `.cozy-room-layout.board-full-width` without sidebar clutter; `StudentProfileCard.tsx` supports direct pointer-capture photo drag (`computeDraggedPhotoOffset`, clamped `[-40, 40]`).
+   - Verified WCAG AA contrast (`≥ 4.5:1`), high-contrast `:focus-visible` (`3px solid #9d174d`), and `Enter`/`Space`/`Escape` keyboard navigation across modals and cards (`TEST-65`, `TEST-66`).
+
 ---
 
-## 3. Configuration and Delivery Design (Lab 5 Alignment)
+## 3. Configuration and Delivery Design (Production GCP Deployment)
 
 ### 3.1 Environment Variables & Secret Hygiene
 All runtime configuration is injected via environment variables. Real credentials and `.env` files are excluded via `.gitignore`; only synthetic examples are committed in `.env.example`:
 
 | Variable Name | Layer | Default / Example Value | Purpose & Secret Handling |
 | :--- | :---: | :--- | :--- |
-| `DATABASE_URL` | `server/` | `postgresql://postgres:postgres@localhost:5432/pollipop?schema=public` (or `file:./dev.db` for local SQLite test runner) | Prisma database connection string. Injected via Cloud Run environment / Secret Manager in Lab 5. |
+| `DATABASE_URL` | `server/` | `postgresql://postgres:postgres@localhost:5432/pollipop?schema=public` | Prisma PostgreSQL 16 connection string. Injected via Cloud Run environment / Secret Manager in production. |
 | `PORT` | `server/` | `3000` (`8080` on Cloud Run) | HTTP listening port for the Express server. |
 | `CORS_ORIGIN` | `server/` | `http://localhost:5173` | Allowed frontend origin(s) for credentialed CORS requests. |
-| `DEMO_USER_PASSWORD` | `server/prisma/` | `Passw0rd123!` (local synthetic fallback) | Password hashed by `prisma/seed.ts` when provisioning the 4 demo accounts (`A-08`). Required explicitly in production. |
+| `SESSION_SECRET` | `server/` | `replace-with-strong-random-session-secret` | Cryptographic session secret (`NFR-05`). Injected via Cloud Run Secret Manager in production. |
+| `DEMO_USER_PASSWORD` | `server/prisma/` | `ChangeMeInDev123!` (local synthetic fallback) | Password hashed by `prisma/seed.ts` when provisioning the 6 seeded synthetic accounts (`A-08`). Required explicitly in production. |
 
-### 3.2 Planned Docker & Google Cloud Platform (GCP) Deployment Components
+### 3.2 Production Docker & Google Cloud Platform (GCP) Deployment Components
 1. **Container Packaging:** Multi-stage `Dockerfile` building the React Vite client (`client/dist`) and TypeScript Express server (`server/dist`), served as a unified container or tiered service.
 2. **Compute Engine:** Hosted on **Google Cloud Run** (`asia-southeast1`) with stateless container instances backed by database sessions (`Session` table) so logins survive container restarts.
 3. **Database:** Managed **Google Cloud SQL for PostgreSQL 16**, connected via Cloud SQL Auth Proxy / Unix socket.
