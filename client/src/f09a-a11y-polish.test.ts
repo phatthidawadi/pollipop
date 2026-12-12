@@ -124,10 +124,12 @@ describe('Feature F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Fi
     expect(cardSrc).toContain('computeDraggedPhotoOffset');
     expect(cardSrc).toContain("objectFit: 'contain'");
 
-    // Verify Thai mode localizes Cozy Desk & NoticeBoard headings cleanly (Issue #93)
+    // Verify Thai & English modes preserve strict TH/EN localization (Issue #93)
     expect(deskSrc).not.toContain('<h1>Your little campus corner</h1>');
     expect(noticeSrc).not.toContain('<div className="board-plaque-sub">CAMPUS NOTICEBOARD</div>');
     expect(i18nSrc).toContain("deskScreenHeader: 'บอร์ดประกาศมหาลัย Pollipop'");
+    expect(i18nSrc).toContain("roomWelcomeScript: 'A little room for campus voices'");
+    expect(i18nSrc).toContain("deskScreenHeader: 'Pollipop Campus Board'");
   });
 
   it('TEST-66 / AC-64: Keyboard navigation helpers and modal Escape/focus-visible support exist for mouse-free journeys', () => {

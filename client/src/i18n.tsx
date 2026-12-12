@@ -277,7 +277,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     lightMode: 'Day Mode',
     darkMode: 'Night Mode',
 
-    roomWelcomeScript: 'พื้นที่เล็ก ๆ สำหรับทุกเสียงในมหาลัย',
+    roomWelcomeScript: 'A little room for campus voices',
     roomWelcomeTitle: 'A cozy corner for every campus voice',
     roomWelcomeSub: 'Browse pinned campus notices, share honest feedback, and help improve university life together.',
     curtainTapClose: 'Tap window to close curtains',
@@ -461,7 +461,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     deskLabelNotebook: 'My Surveys',
     deskLabelLamp: 'Day / Night Lamp',
     deskLabelWindow: 'Toggle Curtains',
-    deskScreenHeader: 'บอร์ดประกาศมหาลัย Pollipop',
+    deskScreenHeader: 'Pollipop Campus Board',
     deskScreenOpenHint: 'Click screen to open full board',
     deskSubtitleHint: 'Click items on your desk to explore the noticeboard, calendar, profile card, or switch the lamp.',
     calModalTitle: 'Pollipop Desk Calendar',

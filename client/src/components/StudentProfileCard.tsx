@@ -569,7 +569,7 @@ export const StudentProfileCardView: React.FC<{
 };
 
 export const StudentProfileEditorPage: React.FC<{ user: UserProfile }> = ({ user }) => {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const [savedConfig, setSavedConfig] = useState<StudentCardConfig>(() => loadSavedCardConfig(user));
   const [draft, setDraft] = useState<StudentCardConfig>(() => loadSavedCardConfig(user));
   const [activeTab, setActiveTab] = useState<EditorTab>('info');
