@@ -510,7 +510,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             <PuffyBowCharm size={22} />
             <span className="swt-line" />
           </div>
-          <h1>Your little campus corner</h1>
+          <h1>{lang === 'th' ? 'มุมโต๊ะทำงานเล็ก ๆ ในมหาลัย' : 'Your little campus corner'}</h1>
           <p>
             {lang === 'th'
               ? 'พื้นที่เล็ก ๆ บนโต๊ะทำงาน สำหรับทุกความคิดเห็นในมหาวิทยาลัย'
