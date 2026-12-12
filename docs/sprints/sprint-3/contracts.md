@@ -4,7 +4,7 @@
 **Team Members:**  
 - **Student 1 (Author / Collaborator):** ภัทร์ธิดาวดี อุ่นคำ / Phatthidawadi Aunkham (67070505225, GitHub: `@phatthidawadi`)  
 - **Student 2 (Author / Collaborator):** ปทิตญา แก้ววิเชียร / Patitaya Kaewwichian (67070505220, GitHub: `@lmaybelgracel`)  
-**Document Version:** 1.1 (Updated per `@phatthidawadi` PR #74 review — still before implementation)
+**Document Version:** 1.2 (Final Sprint 3 contracts revision — authored **before** `F-09` implementation begins)
 
 ---
 
@@ -14,6 +14,7 @@
 | :---: | :---: | :--- | :--- |
 | **v1.0** | 2026-11-29 | Team (Student 1 & 2) | Initial Sprint 3 scope: `F-08` CSV Export (implement one meaningful workflow slice in Deliverable 2), `F-09` Edge-Case Hardening, Accessibility & Full Regression (contracted now; remaining work targeted 13 December). AC numbering continues from Sprint 2 `AC-56` / `TEST-58`. |
 | **v1.1** | 2026-11-29 | `@lmaybelgracel` (reviewed by `@phatthidawadi`) | Addressed PR #74 peer review: (1) Added RFC-4180 CSV quoting & double-quote escaping rules to `F-08`; (2) Clarified scope separation between `F-06` (Sprint 2 Cozy UI integration + real-data wiring + 24h reminder) and `F-09a` (Sprint 3 WCAG contrast audit & keyboard navigation polish, target 7 Dec 2026). |
+| **v1.2** | 2026-12-12 | `@lmaybelgracel` (reviewed by `@phatthidawadi`) | Pre-implementation Sprint 3 refinement for Final Delivery (`v3.0-final`): (1) Expanded `F-09a` UX/accessibility contract to remove mock `MyPlannerModal` from desk/calendar, make `DeskCalendar` display real survey deadline reminders (`closesAt` pins, open no-deadline section, and ≤ 24h urgent highlight), make `/surveys?view=board` full-width without `CozyWindow`/`StudentProfileCardView`, and add direct drag-to-reposition photo framing in `StudentProfileCard.tsx`; (2) Updated `F-08` baseline status to Delivered (`main @ dfc8f96` / `v2.0-deliverable2`). |
 
 ---
 
@@ -100,12 +101,14 @@
 
 #### Sub-features & ACs (Contracted, Not Yet Implemented)
 
-**F-09a: WCAG Contrast Audit & Keyboard Navigation Polish (on Cozy UI)**
-* **Dependency note:** Cozy UI integration (`codex/cozy-ui-preview` → `sprint-2-staging`, live `NoticeBoard` & `DeskCalendar`, and 24h in-app reminder) is delivered in **`F-06` (Sprint 2)**. `F-09a` covers post-integration accessibility polish only.
-* Ensure all interactive elements (buttons, links, form controls) have accessible labels (`aria-label` or visible text with sufficient contrast ≥ 4.5:1 WCAG AA).
-* Keyboard navigation: all core user journeys (login → submit survey → view submission) completable via keyboard only.
-* **AC-63 / TEST-65 (Planned):** All buttons and links in Cozy UI pass automated contrast check and have accessible labels.
-* **AC-64 / TEST-66 (Planned):** Critical journeys (login, survey submission, summary view) completable via keyboard navigation without mouse.
+**F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Final Polish**
+* **Dependency note:** Cozy UI integration (`codex/cozy-ui-preview` → `sprint-2-staging`, live `NoticeBoard` & `DeskCalendar`, and 24h in-app reminder) was delivered in **`F-06` (Sprint 2, `v2.0-deliverable2`)**. `F-09a` completes final UX/accessibility refinement:
+  1. **Remove Mock Planner & Upgrade `DeskCalendar` Survey Reminders:** Remove `MyPlannerModal` entry points and hardcoded mock planner tasks from the desk and calendar. `DeskCalendar` shows live survey deadlines (`closesAt` pins), a section for open surveys without deadlines, and an urgent `≤ 24h` reminder indicator for unanswered eligible surveys with direct navigation to `/surveys/:id`.
+  2. **Full-Width NoticeBoard (`/surveys?view=board`):** Remove `CozyWindow` and `StudentProfileCardView` sidebar from `/surveys?view=board` so `NoticeBoard` uses the full viewport width cleanly on both desktop and mobile while preserving search, category filters, board/list toggle, back-to-desk button, and Sprint 1 `"View My Submission"` continuity.
+  3. **Direct Drag-to-Reposition Photo Framing (`StudentProfileCard.tsx`):** Allow respondents to drag their uploaded photo directly inside the card photo frame (`pointer`/mouse/touch drag updating `photoX`/`photoY`) in addition to the zoom slider and reset control.
+  4. **WCAG AA Contrast & Keyboard Navigation:** Ensure interactive elements (buttons, links, form controls) have accessible labels (`aria-label` or visible text), visible focus indicators, and contrast ≥ 4.5:1 WCAG AA; core journeys (login → submit survey → view submission) are completable via keyboard navigation.
+* **AC-63 / TEST-65:** Interactive controls in Cozy UI / NoticeBoard / DeskCalendar have accessible labels, meet WCAG AA contrast requirements, and render without mock planner clutter (full-width board + live calendar deadline reminders + drag-repositionable profile photo).
+* **AC-64 / TEST-66:** Critical journeys (login, board/calendar survey access, survey submission, summary view) support keyboard navigation (`Enter`/`Space`/`Escape` and focusable controls) without requiring a mouse.
 
 **F-09b: Race Condition & Network Failure Handling**
 * Double-submit protection on client: disable submit button on first click until response resolves.
@@ -124,12 +127,11 @@
 
 | Feature / Defect | Current Status | Remaining Action | Owner | Target Date |
 | :--- | :---: | :--- | :--- | :---: |
-| `F-08` CSV Export | ✅ Contracted & Implemented (Deliverable 2 slice) | Verify on live Cloud Run; add to E2E suite | `@lmaybelgracel` | 29 Nov 2026 |
-| `F-09a` WCAG Contrast Audit & Keyboard Polish | 📋 Contracted / Planned (Cozy UI integrated in `F-06` Sprint 2) | Run WCAG contrast audit & fix keyboard navigation violations on Cozy UI | `@phatthidawadi` | 7 Dec 2026 |
-| `F-09b` Race Condition / Session Timeout / Network Retry | 📋 Contracted / Not Started | Implement double-submit guard + session expiry redirect + network error UI | `@lmaybelgracel` | 10 Dec 2026 |
-| `F-09c` Full E2E Regression Suite | 📋 Contracted / Not Started | Write and run Playwright/Vitest E2E covering full happy path + key rejections | Both | 13 Dec 2026 |
-| `docs/traceability.md` Update | 🔄 In Progress | Add Sprint 2 & Sprint 3 rows; mark untested ACs as "Planned" | Both | 29 Nov 2026 |
-| `docs/srs.md` v1.2 | 🔄 In Progress | Add FR-11 (edit only), FR-13, FR-14, FR-15, FR-16 full text; update Sprint allocation | `@phatthidawadi` | 29 Nov 2026 |
+| `F-08` CSV Export | ✅ Delivered (`main @ dfc8f96` / `v2.0-deliverable2`) | Include in `F-09c` full E2E regression suite on `v3.0-final` | `@phatthidawadi` | 13 Dec 2026 |
+| `F-09a` WCAG AA, Keyboard & Cozy UI Final Polish | 🔄 Contracted (`v1.2`) — Next Up | Remove mock planner, live calendar deadline reminders, full-width board, photo drag-reposition, WCAG/keyboard tests (`TEST-65`, `TEST-66`) | `@phatthidawadi` | 13 Dec 2026 |
+| `F-09b` Race Condition / Session Timeout / Network Retry | 📋 Contracted — Ready | Implement double-submit guard + 401 session expiry redirect + network error UI (`TEST-67`, `TEST-68`) | `@lmaybelgracel` | 13 Dec 2026 |
+| `F-09c` Full E2E Regression Suite | 📋 Contracted — Ready | Write and run full 3-sprint E2E regression covering happy path + rejections (`TEST-69`) | `@phatthidawadi` | 13 Dec 2026 |
+| Final Docs (`v1.3`), `README.md`, QA/DoD & Release `v3.0-final` | 📋 Planned | Update SRS/SDS/features/traceability `v1.3`, NFR measurements, DoD/Tech Debt, Independent UAT re-test, Release PR → `main` → Cloud Run | Both | 13 Dec 2026 |
 
 ---
 
