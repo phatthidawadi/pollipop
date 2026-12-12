@@ -14,10 +14,8 @@ import { getTakeSurveyLockState, getEditSurveyLockState } from './surveyGuard';
 import { formatRemainingHoursMinutes, get24hReminderSurveys } from './cozySurveyHelpers';
 import { useTheme } from './ThemeContext';
 import { useLanguage } from './i18n';
-import { CozyWindow } from './components/CozyWindow';
 import { CozyDeskScene } from './components/CozyDeskScene';
 import {
-  StudentProfileCardView,
   StudentProfileEditorPage,
   loadSavedCardConfig,
 } from './components/StudentProfileCard';
@@ -1896,14 +1894,8 @@ const RespondentSurveyListPage: React.FC = () => {
 
       <HeroBanner />
 
-      <div className="cozy-room-layout">
-        {/* Left Cozy Sidebar: Interactive Day/Night Window + Student Profile Card */}
-        <aside className="room-sidebar" aria-label="Room window and profile">
-          <CozyWindow />
-          <StudentProfileCardView config={savedCard} compact showEditLink />
-        </aside>
-
-        {/* Main Centerpiece: Wooden Corkboard with Pinned Pastel Notices */}
+      <div className="cozy-room-layout board-full-width" data-testid="full-width-board-layout">
+        {/* Main Centerpiece: Full-Width Wooden Corkboard with Pinned Pastel Notices */}
         <main className="room-main">
           {urgentReminders.length > 0 && (
             <div

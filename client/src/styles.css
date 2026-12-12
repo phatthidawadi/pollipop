@@ -5158,3 +5158,20 @@ body {
     font-size: 0.78rem;
   }
 }
+
+/* F-09a (AC-63, AC-64): Full-width NoticeBoard & WCAG AA keyboard focus-visible indicators */
+.cozy-room-layout.board-full-width {
+  grid-template-columns: 1fr;
+  max-width: 1120px;
+  margin: 0 auto;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 3px solid #9d174d;
+  outline-offset: 2px;
+}
