@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Routes,
   Route,
@@ -9,7 +9,8 @@ import {
   useLocation,
 } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { apiRequest, ApiErrorShape } from './api';
+import { apiRequest, apiFetchRaw, ApiErrorShape } from './api';
+import { createSubmitGuard, getUserFriendlyErrorMessage, isNetworkError } from './requestResilience';
 import { getTakeSurveyLockState, getEditSurveyLockState } from './surveyGuard';
 import { formatRemainingHoursMinutes, get24hReminderSurveys } from './cozySurveyHelpers';
 import { useTheme } from './ThemeContext';
@@ -526,7 +527,7 @@ export const Navbar: React.FC = () => {
 // Login & Register Page (Full-Viewport Spacious Pastel Card)
 // ---------------------------------------------------------------------------
 const LoginPage: React.FC = () => {
-  const { user, login } = useAuth();
+  const { user, login, sessionExpiredMessage, clearSessionExpiredMessage } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -540,6 +541,7 @@ const LoginPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [registerNotice, setRegisterNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitGuardRef = useRef(createSubmitGuard());
 
   useEffect(() => {
     if (user) {
@@ -549,22 +551,25 @@ const LoginPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setRegisterNotice(null);
-    setSubmitting(true);
-    try {
-      const loggedIn = await login(email, password);
-      navigate(loggedIn.role === 'OWNER' ? '/owner/surveys' : '/surveys', { replace: true });
-    } catch (err: any) {
-      const apiErr = err as ApiErrorShape;
-      if (apiErr.details && apiErr.details.length > 0) {
-        setError(apiErr.details.map((d) => d.message).join(', '));
-      } else {
-        setError(apiErr.message || t('loginErrorFallback'));
+    await submitGuardRef.current.run(async () => {
+      setError(null);
+      setRegisterNotice(null);
+      clearSessionExpiredMessage();
+      setSubmitting(true);
+      try {
+        const loggedIn = await login(email, password);
+        navigate(loggedIn.role === 'OWNER' ? '/owner/surveys' : '/surveys', { replace: true });
+      } catch (err: any) {
+        const apiErr = err as ApiErrorShape;
+        if (apiErr.details && apiErr.details.length > 0) {
+          setError(apiErr.details.map((d) => d.message).join(', '));
+        } else {
+          setError(getUserFriendlyErrorMessage(err, t('loginErrorFallback')));
+        }
+      } finally {
+        setSubmitting(false);
       }
-    } finally {
-      setSubmitting(false);
-    }
+    });
   };
 
   const handleRegisterSubmit = (e: React.FormEvent) => {
@@ -605,6 +610,12 @@ const LoginPage: React.FC = () => {
             {authMode === 'login' ? t('loginSub') : t('registerSub')}
           </p>
         </div>
+
+        {sessionExpiredMessage && (
+          <div className="alert-error" role="alert" data-testid="session-expired-toast">
+            {sessionExpiredMessage}
+          </div>
+        )}
 
         {error && (
           <div className="alert-error" data-testid="login-error">
@@ -1156,6 +1167,7 @@ const EditSurveyPage: React.FC = () => {
   const [questions, setQuestions] = useState<DraftQuestionForm[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitGuardRef = useRef(createSubmitGuard());
 
   useEffect(() => {
     if (!id) return;
@@ -1238,41 +1250,43 @@ const EditSurveyPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id || status !== 'DRAFT') return;
-    setError(null);
-    setSubmitting(true);
-    try {
-      let closesAtPayload: string | null = null;
-      if (closesAt.trim()) {
-        const parsedDate = new Date(closesAt);
-        closesAtPayload = Number.isNaN(parsedDate.getTime()) ? closesAt : parsedDate.toISOString();
+    await submitGuardRef.current.run(async () => {
+      setError(null);
+      setSubmitting(true);
+      try {
+        let closesAtPayload: string | null = null;
+        if (closesAt.trim()) {
+          const parsedDate = new Date(closesAt);
+          closesAtPayload = Number.isNaN(parsedDate.getTime()) ? closesAt : parsedDate.toISOString();
+        }
+        await apiRequest(`/api/surveys/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title,
+            description: description || null,
+            mode,
+            targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
+            closesAt: closesAtPayload,
+            questions: questions.map((q) => ({
+              text: q.text,
+              type: q.type,
+              required: q.required,
+              ...(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? { options: q.options } : {}),
+            })),
+          }),
+        });
+        navigate('/owner/surveys');
+      } catch (err: any) {
+        const apiErr = err as ApiErrorShape;
+        if (apiErr.details && apiErr.details.length > 0) {
+          setError(apiErr.details.map((d) => `${d.field}: ${d.message}`).join(' | '));
+        } else {
+          setError(getUserFriendlyErrorMessage(err, 'ไม่สามารถบันทึกการแก้ไขได้'));
+        }
+      } finally {
+        setSubmitting(false);
       }
-      await apiRequest(`/api/surveys/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          title,
-          description: description || null,
-          mode,
-          targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
-          closesAt: closesAtPayload,
-          questions: questions.map((q) => ({
-            text: q.text,
-            type: q.type,
-            required: q.required,
-            ...(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? { options: q.options } : {}),
-          })),
-        }),
-      });
-      navigate('/owner/surveys');
-    } catch (err: any) {
-      const apiErr = err as ApiErrorShape;
-      if (apiErr.details && apiErr.details.length > 0) {
-        setError(apiErr.details.map((d) => `${d.field}: ${d.message}`).join(' | '));
-      } else {
-        setError(apiErr.message || 'ไม่สามารถบันทึกการแก้ไขได้');
-      }
-    } finally {
-      setSubmitting(false);
-    }
+    });
   };
 
   if (loading) {
@@ -1495,6 +1509,7 @@ const CreateSurveyPage: React.FC = () => {
   ]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitGuardRef = useRef(createSubmitGuard());
 
   const addQuestion = () => {
     setQuestions((prev) => [
@@ -1539,41 +1554,43 @@ const CreateSurveyPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    try {
-      let closesAtPayload: string | null = null;
-      if (closesAt.trim()) {
-        const parsedDate = new Date(closesAt);
-        closesAtPayload = Number.isNaN(parsedDate.getTime()) ? closesAt : parsedDate.toISOString();
+    await submitGuardRef.current.run(async () => {
+      setError(null);
+      setSubmitting(true);
+      try {
+        let closesAtPayload: string | null = null;
+        if (closesAt.trim()) {
+          const parsedDate = new Date(closesAt);
+          closesAtPayload = Number.isNaN(parsedDate.getTime()) ? closesAt : parsedDate.toISOString();
+        }
+        await apiRequest('/api/surveys', {
+          method: 'POST',
+          body: JSON.stringify({
+            title,
+            description: description || undefined,
+            mode,
+            targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
+            closesAt: closesAtPayload,
+            questions: questions.map((q) => ({
+              text: q.text,
+              type: q.type,
+              required: q.required,
+              options: q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? q.options : undefined,
+            })),
+          }),
+        });
+        navigate('/owner/surveys');
+      } catch (err: any) {
+        const apiErr = err as ApiErrorShape;
+        if (apiErr.details && apiErr.details.length > 0) {
+          setError(apiErr.details.map((d) => `${d.field}: ${d.message}`).join(' | '));
+        } else {
+          setError(getUserFriendlyErrorMessage(err, 'ไม่สามารถสร้างแบบสอบถามได้'));
+        }
+      } finally {
+        setSubmitting(false);
       }
-      await apiRequest('/api/surveys', {
-        method: 'POST',
-        body: JSON.stringify({
-          title,
-          description: description || undefined,
-          mode,
-          targetDepartment: targetDepartment.trim() ? targetDepartment.trim() : null,
-          closesAt: closesAtPayload,
-          questions: questions.map((q) => ({
-            text: q.text,
-            type: q.type,
-            required: q.required,
-            options: q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE' ? q.options : undefined,
-          })),
-        }),
-      });
-      navigate('/owner/surveys');
-    } catch (err: any) {
-      const apiErr = err as ApiErrorShape;
-      if (apiErr.details && apiErr.details.length > 0) {
-        setError(apiErr.details.map((d) => `${d.field}: ${d.message}`).join(' | '));
-      } else {
-        setError(apiErr.message || 'ไม่สามารถสร้างแบบสอบถามได้');
-      }
-    } finally {
-      setSubmitting(false);
-    }
+    });
   };
 
   return (
@@ -1965,45 +1982,48 @@ const TakeSurveyPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<any | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submitGuardRef = useRef(createSubmitGuard());
 
   useEffect(() => {
     if (!id) return;
     apiRequest<any>(`/api/surveys/${id}`)
       .then((data) => setSurvey(data))
-      .catch((err) => setLoadError(err.message || 'ไม่พบแบบสอบถามนี้'))
+      .catch((err) => setLoadError(getUserFriendlyErrorMessage(err, 'ไม่พบแบบสอบถามนี้')))
       .finally(() => setLoading(false));
   }, [id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id) return;
-    setSubmitError(null);
-    setSubmitting(true);
+    await submitGuardRef.current.run(async () => {
+      setSubmitError(null);
+      setSubmitting(true);
 
-    try {
-      const payloadAnswers = Object.entries(answers).map(([questionId, val]) => ({
-        questionId,
-        optionId: val.optionId ?? null,
-        selectedOptionIds: val.selectedOptionIds ?? [],
-        ratingValue: val.ratingValue ?? null,
-        textValue: val.textValue ?? null,
-      }));
+      try {
+        const payloadAnswers = Object.entries(answers).map(([questionId, val]) => ({
+          questionId,
+          optionId: val.optionId ?? null,
+          selectedOptionIds: val.selectedOptionIds ?? [],
+          ratingValue: val.ratingValue ?? null,
+          textValue: val.textValue ?? null,
+        }));
 
-      const res = await apiRequest<any>(`/api/surveys/${id}/responses`, {
-        method: 'POST',
-        body: JSON.stringify({ answers: payloadAnswers }),
-      });
-      setSubmittedResponse(res);
-    } catch (err: any) {
-      const apiErr = err as ApiErrorShape;
-      if (apiErr.details && apiErr.details.length > 0) {
-        setSubmitError(apiErr.details.map((d) => d.message).join(' | '));
-      } else {
-        setSubmitError(apiErr.message || 'ไม่สามารถส่งคำตอบได้');
+        const res = await apiRequest<any>(`/api/surveys/${id}/responses`, {
+          method: 'POST',
+          body: JSON.stringify({ answers: payloadAnswers }),
+        });
+        setSubmittedResponse(res);
+      } catch (err: any) {
+        const apiErr = err as ApiErrorShape;
+        if (apiErr.details && apiErr.details.length > 0) {
+          setSubmitError(apiErr.details.map((d) => d.message).join(' | '));
+        } else {
+          setSubmitError(getUserFriendlyErrorMessage(err, 'ไม่สามารถส่งคำตอบได้'));
+        }
+      } finally {
+        setSubmitting(false);
       }
-    } finally {
-      setSubmitting(false);
-    }
+    });
   };
 
   if (loading) {
@@ -2459,11 +2479,7 @@ const SurveySummaryPage: React.FC = () => {
     setExportError(null);
     setExportingType(type);
     try {
-      const apiBase = import.meta.env.VITE_API_URL || '';
-      const res = await fetch(`${apiBase}/api/surveys/${id}/export?type=${type}`, {
-        credentials: 'include',
-        cache: 'no-store',
-      });
+      const res = await apiFetchRaw(`/api/surveys/${id}/export?type=${type}`);
       if (!res.ok) {
         throw new Error('Export failed');
       }
@@ -2479,8 +2495,12 @@ const SurveySummaryPage: React.FC = () => {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-    } catch {
-      setExportError('Export failed — please try again.');
+    } catch (err) {
+      if (isNetworkError(err)) {
+        setExportError(getUserFriendlyErrorMessage(err, 'Export failed — please try again.'));
+      } else {
+        setExportError('Export failed — please try again.');
+      }
     } finally {
       setExportingType(null);
     }
