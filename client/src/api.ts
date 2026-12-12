@@ -23,17 +23,13 @@ export function registerUnauthorizedHandler(handler: UnauthorizedHandler | null)
   unauthorizedHandler = handler;
 }
 
-export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function apiFetchRaw(path: string, options: RequestInit = {}): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
       ...options,
       credentials: 'include',
       cache: 'no-store',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {}),
-      },
     });
   } catch {
     const networkErr: ApiErrorShape = {
@@ -45,6 +41,27 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     throw networkErr;
   }
 
+  if (
+    res.status === 401 &&
+    path !== '/api/auth/login' &&
+    path !== '/api/auth/logout' &&
+    unauthorizedHandler
+  ) {
+    unauthorizedHandler({ path, message: SESSION_EXPIRED_MESSAGE });
+  }
+
+  return res;
+}
+
+export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await apiFetchRaw(path, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err: ApiErrorShape = data?.error || {
@@ -52,16 +69,6 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
       message: 'เกิดข้อผิดพลาดในการเชื่อมต่อระบบ',
     };
     err.status = res.status;
-
-    if (
-      res.status === 401 &&
-      path !== '/api/auth/login' &&
-      path !== '/api/auth/logout' &&
-      unauthorizedHandler
-    ) {
-      unauthorizedHandler({ path, message: SESSION_EXPIRED_MESSAGE });
-    }
-
     throw err;
   }
 

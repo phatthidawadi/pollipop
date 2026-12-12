@@ -6,7 +6,7 @@ import {
   isNetworkError,
   getUserFriendlyErrorMessage,
 } from './requestResilience';
-import { apiRequest, registerUnauthorizedHandler } from './api';
+import { apiRequest, apiFetchRaw, registerUnauthorizedHandler } from './api';
 import authSrc from './AuthContext.tsx?raw';
 import appSrc from './App.tsx?raw';
 
@@ -111,5 +111,32 @@ describe('Feature F-09b: Edge-Case Hardening — Double-Submit Guard, 401 Sessio
     expect(isNetworkError(caught)).toBe(true);
     expect(getUserFriendlyErrorMessage(caught, 'Fallback')).toBe('Connection error — please try again');
     expect(getUserFriendlyErrorMessage({ message: 'Custom API error' }, 'Fallback')).toBe('Custom API error');
+
+    // Verify apiFetchRaw (used by CSV export) also shares 401 handler + NETWORK_ERROR resilience
+    await expect(apiFetchRaw('/api/surveys/s1/export?type=summary')).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+      message: 'Connection error — please try again',
+      isNetworkError: true,
+    });
+
+    const onUnauthorized = vi.fn();
+    registerUnauthorizedHandler(onUnauthorized);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+      })
+    );
+    const rawRes = await apiFetchRaw('/api/surveys/s1/export?type=summary');
+    expect(rawRes.status).toBe(401);
+    expect(onUnauthorized).toHaveBeenCalledWith({
+      path: '/api/surveys/s1/export?type=summary',
+      message: 'Session expired.',
+    });
+
+    // Verify App.tsx uses apiFetchRaw in CSV export and AuthContext preserves user on transient network error
+    expect(appSrc).toContain('apiFetchRaw(`/api/surveys/${id}/export?type=${type}`)');
+    expect(authSrc).toContain('isNetworkError(err) && hadSessionRef.current');
   });
 });

@@ -9,8 +9,8 @@ import {
   useLocation,
 } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { apiRequest, ApiErrorShape } from './api';
-import { createSubmitGuard, getUserFriendlyErrorMessage } from './requestResilience';
+import { apiRequest, apiFetchRaw, ApiErrorShape } from './api';
+import { createSubmitGuard, getUserFriendlyErrorMessage, isNetworkError } from './requestResilience';
 import { getTakeSurveyLockState, getEditSurveyLockState } from './surveyGuard';
 import { formatRemainingHoursMinutes, get24hReminderSurveys } from './cozySurveyHelpers';
 import { useTheme } from './ThemeContext';
@@ -2479,11 +2479,7 @@ const SurveySummaryPage: React.FC = () => {
     setExportError(null);
     setExportingType(type);
     try {
-      const apiBase = import.meta.env.VITE_API_URL || '';
-      const res = await fetch(`${apiBase}/api/surveys/${id}/export?type=${type}`, {
-        credentials: 'include',
-        cache: 'no-store',
-      });
+      const res = await apiFetchRaw(`/api/surveys/${id}/export?type=${type}`);
       if (!res.ok) {
         throw new Error('Export failed');
       }
@@ -2499,8 +2495,12 @@ const SurveySummaryPage: React.FC = () => {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-    } catch {
-      setExportError('Export failed — please try again.');
+    } catch (err) {
+      if (isNetworkError(err)) {
+        setExportError(getUserFriendlyErrorMessage(err, 'Export failed — please try again.'));
+      } else {
+        setExportError('Export failed — please try again.');
+      }
     } finally {
       setExportingType(null);
     }

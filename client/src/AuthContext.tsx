@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { apiRequest, registerUnauthorizedHandler } from './api';
+import { isNetworkError } from './requestResilience';
 
 export interface UserProfile {
   id: string;
@@ -26,6 +27,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
   const [sessionExpiredMessage, setSessionExpiredMessage] = useState<string | null>(null);
   const hadSessionRef = useRef<boolean>(false);
+  const userRef = useRef<UserProfile | null>(null);
 
   const clearSessionExpiredMessage = useCallback(() => {
     setSessionExpiredMessage(null);
@@ -35,9 +37,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const data = await apiRequest<{ user: UserProfile }>('/api/auth/me');
       hadSessionRef.current = true;
+      userRef.current = data.user;
       setUser(data.user);
       return data.user;
-    } catch {
+    } catch (err) {
+      // F-09b (AC-66): Keep active user state intact on transient network failure
+      if (isNetworkError(err) && hadSessionRef.current) {
+        return userRef.current;
+      }
+      userRef.current = null;
       setUser(null);
       return null;
     } finally {
@@ -52,6 +60,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const isInitialBootMeCheck = path === '/api/auth/me' && !wasLoggedIn;
       if (isInitialBootMeCheck) return;
       hadSessionRef.current = false;
+      userRef.current = null;
       setUser(null);
       setSessionExpiredMessage(message);
     });
@@ -87,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       body: JSON.stringify({ email, password }),
     });
     hadSessionRef.current = true;
+    userRef.current = data.user;
     setSessionExpiredMessage(null);
     setUser(data.user);
     return data.user;
@@ -94,6 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = async () => {
     hadSessionRef.current = false;
+    userRef.current = null;
     setSessionExpiredMessage(null);
     try {
       await apiRequest('/api/auth/logout', { method: 'POST' });
