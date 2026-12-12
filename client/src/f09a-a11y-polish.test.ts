@@ -110,6 +110,8 @@ describe('Feature F-09a: WCAG AA Accessibility, Keyboard Navigation & Cozy UI Fi
     expect(deskSrc).not.toContain('deskLabelPlanner');
 
     expect(calSrc).not.toContain('onOpenPlannerForDate');
+    expect(calSrc).not.toContain('อ่านทบทวนบทเรียน');
+    expect(calSrc).not.toContain('config.tasks.some');
     expect(calSrc).toContain('getOpenNoDeadlineSurveys');
 
     // Verify /surveys?view=board removes CozyWindow & StudentProfileCardView sidebar

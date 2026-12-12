@@ -76,16 +76,12 @@ export function getTodayDateKey() {
   return toDateKey(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
-function getDefaultCalendarConfig(): DeskCalendarConfig {
-  const todayKey = getTodayDateKey();
+export function getDefaultCalendarConfig(): DeskCalendarConfig {
   return {
     theme: 'strawberry',
     sticker: 'lollipop',
     notes: {},
-    tasks: [
-      { id: 'pt-1', title: 'อ่านทบทวนบทเรียน', date: todayKey, done: true },
-      { id: 'pt-2', title: 'ตอบแบบสอบถามบนบอร์ด', date: todayKey, done: false },
-    ],
+    tasks: [],
   };
 }
 
@@ -112,8 +108,7 @@ export function loadCalendarConfig(user: UserProfile | null): DeskCalendarConfig
 }
 
 export function hasCalendarActivity(config: DeskCalendarConfig, dateKey: string): boolean {
-  if (config.notes[dateKey]?.trim()) return true;
-  return config.tasks.some((t) => t.date === dateKey);
+  return Boolean(config.notes[dateKey]?.trim());
 }
 
 export function saveCalendarConfig(userId: string, config: DeskCalendarConfig) {
