@@ -841,7 +841,7 @@ interface OwnerSurveyItem {
 }
 
 const OwnerDashboardPage: React.FC = () => {
-  const { lang, t } = useLanguage();
+  const { lang, t, localizeSampleText } = useLanguage();
   const [surveys, setSurveys] = useState<OwnerSurveyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1073,9 +1073,9 @@ const OwnerDashboardPage: React.FC = () => {
                     {category.icon}
                   </div>
                   <div className="survey-details">
-                    <h3 className="survey-title-text">{s.title}</h3>
+                    <h3 className="survey-title-text">{localizeSampleText(s.title)}</h3>
                     {s.description && (
-                      <p className="survey-desc-text">{s.description}</p>
+                      <p className="survey-desc-text">{localizeSampleText(s.description)}</p>
                     )}
                     <div className="survey-meta-row">
                       <span
@@ -1568,7 +1568,7 @@ const CreateSurveyPage: React.FC = () => {
       text: '',
       type: 'SINGLE_CHOICE',
       required: true,
-      options: ['ดีมาก', 'ดี'],
+      options: lang === 'th' ? ['ดีมาก', 'ดี'] : ['Excellent', 'Good'],
     },
   ]);
   const [error, setError] = useState<string | null>(null);
@@ -1578,7 +1578,12 @@ const CreateSurveyPage: React.FC = () => {
   const addQuestion = () => {
     setQuestions((prev) => [
       ...prev,
-      { text: '', type: 'RATING', required: true, options: ['ตัวเลือก 1', 'ตัวเลือก 2'] },
+      {
+        text: '',
+        type: 'RATING',
+        required: true,
+        options: lang === 'th' ? ['ตัวเลือก 1', 'ตัวเลือก 2'] : ['Option 1', 'Option 2'],
+      },
     ]);
   };
 
@@ -1593,7 +1598,9 @@ const CreateSurveyPage: React.FC = () => {
   const addOption = (qIdx: number) => {
     setQuestions((prev) =>
       prev.map((q, i) =>
-        i === qIdx ? { ...q, options: [...q.options, `ตัวเลือก ${q.options.length + 1}`] } : q
+        i === qIdx
+          ? { ...q, options: [...q.options, lang === 'th' ? `ตัวเลือก ${q.options.length + 1}` : `Option ${q.options.length + 1}`] }
+          : q
       )
     );
   };
@@ -2078,7 +2085,7 @@ const TakeSurveyPage: React.FC = () => {
   const [answers, setAnswers] = useState<
     Record<string, { optionId?: string; selectedOptionIds?: string[]; ratingValue?: number; textValue?: string }>
   >({});
-  const { lang, t } = useLanguage();
+  const { lang, t, localizeSampleText } = useLanguage();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<any | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -2130,7 +2137,7 @@ const TakeSurveyPage: React.FC = () => {
     return (
       <div className="container" style={{ maxWidth: 760 }}>
         <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          กำลังโหลดแบบสอบถาม...
+          {t('loadingSurvey')}
         </div>
       </div>
     );
@@ -2184,10 +2191,10 @@ const TakeSurveyPage: React.FC = () => {
           </div>
         </div>
 
-        <h2 style={{ margin: '0 0 0.4rem 0', fontSize: '1.45rem' }}>{survey.title}</h2>
+        <h2 style={{ margin: '0 0 0.4rem 0', fontSize: '1.45rem' }}>{localizeSampleText(survey.title)}</h2>
         {survey.description && (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.94rem', margin: '0 0 1rem 0' }}>
-            {survey.description}
+            {localizeSampleText(survey.description)}
           </p>
         )}
 
@@ -2265,7 +2272,7 @@ const TakeSurveyPage: React.FC = () => {
                         {qIdx + 1}.
                       </span>
                       <span style={{ fontWeight: 600, fontSize: '1.02rem', color: 'var(--text-main)' }}>
-                        {q.text}
+                        {localizeSampleText(q.text)}
                       </span>
                       {q.required && (
                         <span style={{ color: 'var(--candy-pink-500)', fontWeight: 600, fontSize: '0.9rem' }}>
@@ -2299,7 +2306,7 @@ const TakeSurveyPage: React.FC = () => {
                               data-testid={`radio-q${qIdx}-opt${optIdx}`}
                               style={{ accentColor: '#f43f5e', transform: 'scale(1.15)' }}
                             />
-                            <span style={{ fontSize: '0.94rem' }}>{opt.text}</span>
+                            <span style={{ fontSize: '0.94rem' }}>{localizeSampleText(opt.text)}</span>
                           </label>
                         );
                       })}
@@ -2332,7 +2339,7 @@ const TakeSurveyPage: React.FC = () => {
                               data-testid={`checkbox-q${qIdx}-opt${optIdx}`}
                               style={{ accentColor: '#f43f5e', transform: 'scale(1.15)' }}
                             />
-                            <span style={{ fontSize: '0.94rem' }}>{opt.text}</span>
+                            <span style={{ fontSize: '0.94rem' }}>{localizeSampleText(opt.text)}</span>
                           </label>
                         );
                       })}
@@ -2555,7 +2562,7 @@ const ResponseDetailPage: React.FC = () => {
 // ---------------------------------------------------------------------------
 const SurveySummaryPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { lang, t } = useLanguage();
+  const { lang, t, localizeSampleText } = useLanguage();
   const [summary, setSummary] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -2635,7 +2642,7 @@ const SurveySummaryPage: React.FC = () => {
           <h2 className="page-title" style={{ marginTop: '0.35rem' }}>
             <span>{t('summaryTitle')}</span>
           </h2>
-          <p className="page-desc">{summary.title || summary.surveyTitle}</p>
+          <p className="page-desc">{localizeSampleText(summary.title || summary.surveyTitle || '')}</p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -2697,7 +2704,7 @@ const SurveySummaryPage: React.FC = () => {
         <div className="card" key={q.questionId} style={{ marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-main)' }}>
-              {lang === 'th' ? `ข้อ ${qIdx + 1}:` : `Q${qIdx + 1}:`} {q.text || q.questionText}
+              {lang === 'th' ? `ข้อ ${qIdx + 1}:` : `Q${qIdx + 1}:`} {localizeSampleText(q.text || q.questionText || '')}
             </h3>
             <span className="badge badge-mode" style={{ fontSize: '0.78rem' }}>
               {lang === 'th' ? `ตอบแล้ว ${q.totalAnswered} คน` : `${q.totalAnswered} answered`}
@@ -2721,7 +2728,7 @@ const SurveySummaryPage: React.FC = () => {
                 return (
                   <div key={opt.optionId} style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', marginBottom: '0.35rem' }}>
-                      <span style={{ fontWeight: 500 }}>{opt.text}</span>
+                      <span style={{ fontWeight: 500 }}>{localizeSampleText(opt.text)}</span>
                       <span style={{ fontWeight: 600, color: 'var(--candy-pink-500)' }}>
                         {opt.count} {lang === 'th' ? 'คน' : ''} ({pct.toFixed(2)}%)
                       </span>
@@ -2834,11 +2841,12 @@ const ProtectedRoute: React.FC<{
   allowedRole?: 'OWNER' | 'RESPONDENT';
 }> = ({ children, allowedRole }) => {
   const { user, loading } = useAuth();
+  const { lang } = useLanguage();
 
   if (loading) {
     return (
       <div className="container" style={{ textAlign: 'center', marginTop: '3rem' }}>
-        กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...
+        {lang === 'th' ? 'กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...' : 'Checking permissions...'}
       </div>
     );
   }
