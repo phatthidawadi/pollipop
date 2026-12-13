@@ -663,7 +663,7 @@ surveyRouter.get('/:id/export', requireAuth, requireRole('OWNER'), async (req: R
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
-    return res.status(200).send(result.content);
+    return res.status(200).send(`\uFEFF${result.content}`);
   } catch (error) {
     console.error('Failed to export survey CSV:', error);
     return res.status(500).json({
