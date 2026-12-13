@@ -438,33 +438,70 @@ export const Navbar: React.FC = () => {
       <div className="navbar-right">
         {user && (
           <nav className="nav-links" aria-label="Main navigation">
-            <Link
-              to={homePath}
-              className={`nav-link ${
-                location.pathname === '/surveys' && !location.search.includes('view=board')
-                  ? 'active'
-                  : isOwner && isMySurveysActive
-                  ? 'active'
-                  : ''
-              }`}
-            >
-              {t('navHome')}
-            </Link>
-            <Link
-              to={isOwner ? '/owner/surveys' : '/surveys?view=board'}
-              className={`nav-link ${
-                !isOwner &&
-                (location.search.includes('view=board') ||
-                  location.pathname.startsWith('/surveys/'))
-                  ? 'active'
-                  : ''
-              }`}
-            >
-              {isOwner ? t('navMySurveys') : t('navSurveys')}
-            </Link>
-            <Link to="/profile" className={`nav-link ${isProfileActive ? 'active' : ''}`} data-testid="nav-profile-link">
-              {t('navProfile')}
-            </Link>
+            {isOwner ? (
+              <>
+                <Link
+                  to="/owner/surveys"
+                  className={`nav-link ${
+                    location.pathname === '/owner/surveys' ||
+                    (location.pathname.startsWith('/owner/surveys/') &&
+                      location.pathname !== '/owner/surveys/new')
+                      ? 'active'
+                      : ''
+                  }`}
+                  data-testid="nav-manage-link"
+                >
+                  {t('navMySurveys')}
+                </Link>
+                <Link
+                  to="/owner/surveys/new"
+                  className={`nav-link ${
+                    location.pathname === '/owner/surveys/new' ? 'active' : ''
+                  }`}
+                  data-testid="nav-create-link"
+                >
+                  {lang === 'th' ? 'สร้างแบบสอบถาม' : 'Create'}
+                </Link>
+                <Link
+                  to="/profile"
+                  className={`nav-link ${isProfileActive ? 'active' : ''}`}
+                  data-testid="nav-profile-link"
+                >
+                  {t('navProfile')}
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to={homePath}
+                  className={`nav-link ${
+                    location.pathname === '/surveys' && !location.search.includes('view=board')
+                      ? 'active'
+                      : ''
+                  }`}
+                >
+                  {t('navHome')}
+                </Link>
+                <Link
+                  to="/surveys?view=board"
+                  className={`nav-link ${
+                    location.search.includes('view=board') ||
+                    location.pathname.startsWith('/surveys/')
+                      ? 'active'
+                      : ''
+                  }`}
+                >
+                  {t('navSurveys')}
+                </Link>
+                <Link
+                  to="/profile"
+                  className={`nav-link ${isProfileActive ? 'active' : ''}`}
+                  data-testid="nav-profile-link"
+                >
+                  {t('navProfile')}
+                </Link>
+              </>
+            )}
           </nav>
         )}
 
@@ -804,6 +841,7 @@ interface OwnerSurveyItem {
 }
 
 const OwnerDashboardPage: React.FC = () => {
+  const { lang, t } = useLanguage();
   const [surveys, setSurveys] = useState<OwnerSurveyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -883,15 +921,15 @@ const OwnerDashboardPage: React.FC = () => {
       <HeroBanner />
 
       {/* Section Header */}
-      <div className="section-meta-tag">YOUR LITTLE CORNER</div>
+      <div className="section-meta-tag">{lang === 'th' ? 'มุมเล็ก ๆ ของฉัน' : 'YOUR LITTLE CORNER'}</div>
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <span>แบบสอบถามของฉัน</span>
+            <span>{t('ownerCornerTitle')}</span>
             <span className="title-count-badge">{counts.total}</span>
           </h2>
           <p className="page-desc">
-            ทุกคำตอบ คือจุดเริ่มต้นของสิ่งที่ดีขึ้น
+            {t('ownerCornerSub')}
           </p>
         </div>
         <Link
@@ -899,7 +937,7 @@ const OwnerDashboardPage: React.FC = () => {
           className="btn-primary-create"
           data-testid="create-survey-link"
         >
-          + สร้างแบบสอบถามใหม่
+          {t('createNewSurvey')}
         </Link>
       </div>
 
@@ -910,7 +948,7 @@ const OwnerDashboardPage: React.FC = () => {
           <input
             type="text"
             className="search-input"
-            placeholder="ค้นหาแบบสอบถาม..."
+            placeholder={t('searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -918,8 +956,8 @@ const OwnerDashboardPage: React.FC = () => {
         </div>
 
         <div className="sort-dropdown">
-          <span>เรียงตาม</span>
-          <span className="value">ล่าสุด</span>
+          <span>{lang === 'th' ? 'เรียงตาม' : 'Sort by'}</span>
+          <span className="value">{lang === 'th' ? 'ล่าสุด' : 'Latest'}</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <polyline points="6 9 12 15 18 9" />
           </svg>
@@ -934,7 +972,7 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'ALL' ? 'active' : ''}`}
             onClick={() => setStatusFilter('ALL')}
           >
-            <span>ทั้งหมด</span>
+            <span>{t('filterAll')}</span>
             <span className="tab-pill">{counts.total}</span>
           </button>
           <button
@@ -942,7 +980,7 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'PUBLISHED' ? 'active' : ''}`}
             onClick={() => setStatusFilter('PUBLISHED')}
           >
-            <span>เปิดรับคำตอบ</span>
+            <span>{t('filterPublished')}</span>
             <span className="tab-pill">{counts.published}</span>
           </button>
           <button
@@ -950,7 +988,7 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'DRAFT' ? 'active' : ''}`}
             onClick={() => setStatusFilter('DRAFT')}
           >
-            <span>ฉบับร่าง</span>
+            <span>{t('filterDraft')}</span>
             <span className="tab-pill">{counts.draft}</span>
           </button>
           <button
@@ -958,18 +996,18 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'CLOSED' ? 'active' : ''}`}
             onClick={() => setStatusFilter('CLOSED')}
           >
-            <span>ปิดรับคำตอบ</span>
+            <span>{t('filterClosed')}</span>
             <span className="tab-pill">{counts.closed}</span>
           </button>
         </div>
         <div className="tabs-total-count">
-          {filteredSurveys.length} แบบสอบถาม
+          {filteredSurveys.length} {t('surveysCountSuffix')}
         </div>
       </div>
 
       {copiedId && (
         <div className="alert-success" style={{ padding: '0.65rem 1rem', marginBottom: '1rem', fontSize: '0.88rem' }}>
-          คัดลอกลิงก์แบบสอบถามสำหรับแชร์ให้นักศึกษาเรียบร้อยแล้ว!
+          {t('shareCopied')}
         </div>
       )}
 
@@ -981,20 +1019,22 @@ const OwnerDashboardPage: React.FC = () => {
 
       {loading ? (
         <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          กำลังโหลดข้อมูลแบบสอบถาม...
+          {t('loadingSurveys')}
         </div>
       ) : filteredSurveys.length === 0 ? (
         <div className="empty-state" data-testid="empty-surveys">
           <CandyJarIllustration />
-          <div className="empty-state-title">ไม่พบแบบสอบถามตามเงื่อนไข</div>
+          <div className="empty-state-title">{t('emptyBoardTitle')}</div>
           <div className="empty-state-text">
             {surveys.length === 0
-              ? 'คุณยังไม่มีแบบสอบถามที่สร้างขึ้น กดปุ่มสร้างแบบสอบถามใหม่เพื่อเริ่มออกแบบคำถาม'
-              : 'ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการแบบสอบถามอื่น'}
+              ? (lang === 'th'
+                  ? 'คุณยังไม่มีแบบสอบถามที่สร้างขึ้น กดปุ่มสร้างแบบสอบถามใหม่เพื่อเริ่มออกแบบคำถาม'
+                  : 'You have not created any surveys yet. Click Create New Survey to get started.')
+              : t('emptyBoardFiltered')}
           </div>
           {surveys.length === 0 && (
             <Link to="/owner/surveys/new" className="btn-primary-create">
-              + สร้างแบบสอบถามแรกของคุณ
+              {t('createNewSurvey')}
             </Link>
           )}
         </div>
@@ -1026,16 +1066,18 @@ const OwnerDashboardPage: React.FC = () => {
                         data-testid={`survey-status-${s.id}`}
                       >
                         {s.status === 'DRAFT'
-                          ? 'ฉบับร่าง (DRAFT)'
+                          ? t('statusDraft')
                           : s.status === 'PUBLISHED'
-                          ? 'เปิดรับคำตอบ (PUBLISHED)'
-                          : 'ปิดรับคำตอบ (CLOSED)'}
+                          ? t('statusPublished')
+                          : t('statusClosed')}
                       </span>
                       <span className="meta-dot">•</span>
-                      <span>{s.questionCount} คำถาม</span>
+                      <span>{s.questionCount} {t('questionsUnit')}</span>
                       <span className="meta-dot">•</span>
                       <span>
-                        {s.responseCount > 0 ? `ผู้ตอบแล้ว ${s.responseCount} คน` : 'ยังไม่มีผู้ตอบ'}
+                        {s.responseCount > 0
+                          ? `${s.responseCount} ${t('responsesUnit')}`
+                          : t('noResponsesYet')}
                       </span>
                     </div>
                   </div>
@@ -1047,7 +1089,7 @@ const OwnerDashboardPage: React.FC = () => {
                     type="button"
                     className="icon-action-btn"
                     onClick={() => handleShareLink(s.id)}
-                    title="คัดลอกลิงก์สำหรับแชร์"
+                    title={lang === 'th' ? 'คัดลอกลิงก์สำหรับแชร์' : 'Copy share link'}
                   >
                     <ShareLinkIcon />
                   </button>
@@ -1060,7 +1102,7 @@ const OwnerDashboardPage: React.FC = () => {
                         style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
                         data-testid={`edit-survey-link-${s.id}`}
                       >
-                        แก้ไข (Edit)
+                        {lang === 'th' ? 'แก้ไข' : 'Edit'}
                       </Link>
                       <button
                         type="button"
@@ -1068,7 +1110,7 @@ const OwnerDashboardPage: React.FC = () => {
                         onClick={() => handlePublish(s.id)}
                         data-testid={`publish-btn-${s.id}`}
                       >
-                        เผยแพร่ (Publish)
+                        {t('publishBtn')}
                       </button>
                     </>
                   )}
@@ -1081,7 +1123,7 @@ const OwnerDashboardPage: React.FC = () => {
                       onClick={() => handleClose(s.id)}
                       data-testid={`close-btn-${s.id}`}
                     >
-                      ปิดรับคำตอบ (Close)
+                      {t('closeSurveyBtn')}
                     </button>
                   )}
 
@@ -1091,18 +1133,8 @@ const OwnerDashboardPage: React.FC = () => {
                     data-testid={`summary-link-${s.id}`}
                   >
                     <BarChartIcon />
-                    <span>ดูผลสรุป (Summary)</span>
+                    <span>{t('summaryBtn')}</span>
                   </Link>
-
-                  <button
-                    type="button"
-                    className="icon-action-btn"
-                    title="ตัวเลือกเพิ่มเติม"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </button>
                 </div>
               </div>
             </div>
@@ -1111,7 +1143,7 @@ const OwnerDashboardPage: React.FC = () => {
       )}
 
       {/* Sweet Footer Note */}
-      <div className="sweet-footer">ความคิดเห็นของเธอมีความหมายเสมอ ♡ 🍬</div>
+      <div className="sweet-footer">{t('footerNote')}</div>
     </div>
   );
 };
@@ -2468,6 +2500,7 @@ const ResponseDetailPage: React.FC = () => {
 // ---------------------------------------------------------------------------
 const SurveySummaryPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { lang, t } = useLanguage();
   const [summary, setSummary] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -2540,10 +2573,10 @@ const SurveySummaryPage: React.FC = () => {
       <div className="page-header">
         <div>
           <Link to="/owner/surveys" style={{ fontSize: '0.88rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
-            ← กลับหน้าจัดการแบบสอบถาม
+            ← {t('backToManage')}
           </Link>
           <h2 className="page-title" style={{ marginTop: '0.35rem' }}>
-            <span>ผลสรุปภาพรวมแบบสอบถาม</span>
+            <span>{t('summaryTitle')}</span>
           </h2>
           <p className="page-desc">{summary.title || summary.surveyTitle}</p>
         </div>
@@ -2560,13 +2593,13 @@ const SurveySummaryPage: React.FC = () => {
             }}
           >
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-              จำนวนผู้ตอบแบบสอบถามทั้งหมด
+              {t('totalRespondents')}
             </div>
             <div
               style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-main)' }}
               data-testid="total-responses"
             >
-              {summary.totalResponses} คน
+              {summary.totalResponses} {lang === 'th' ? 'คน' : ''}
             </div>
           </div>
         </div>
@@ -2580,7 +2613,9 @@ const SurveySummaryPage: React.FC = () => {
           disabled={exportingType !== null}
           onClick={() => handleExportCsv('summary')}
         >
-          {exportingType === 'summary' ? 'Exporting...' : 'Export Summary CSV'}
+          {exportingType === 'summary'
+            ? (lang === 'th' ? 'กำลังส่งออก...' : 'Exporting...')
+            : (lang === 'th' ? 'ส่งออกสรุป (CSV)' : 'Export Summary CSV')}
         </button>
         <button
           type="button"
@@ -2589,7 +2624,9 @@ const SurveySummaryPage: React.FC = () => {
           disabled={exportingType !== null}
           onClick={() => handleExportCsv('raw')}
         >
-          {exportingType === 'raw' ? 'Exporting...' : 'Export Raw CSV'}
+          {exportingType === 'raw'
+            ? (lang === 'th' ? 'กำลังส่งออก...' : 'Exporting...')
+            : (lang === 'th' ? 'ส่งออกข้อมูลดิบ (CSV)' : 'Export Raw CSV')}
         </button>
       </div>
 
