@@ -123,6 +123,7 @@ describe('Feature F-08: Survey Results CSV Export (TEST-59..TEST-64 / AC-57..AC-
     expect(res.headers['content-disposition']).toMatch(/pollipop-survey/);
 
     const csv = res.text;
+    expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toContain('Question,Type,Option/Metric,Count,Percentage');
     expect(csv).toContain('How effective were the lectures?');
     expect(csv).toContain('Excellent');

@@ -510,7 +510,7 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             <PuffyBowCharm size={22} />
             <span className="swt-line" />
           </div>
-          <h1>{lang === 'th' ? 'มุมโต๊ะทำงานเล็ก ๆ ในมหาลัย' : 'Your little campus corner'}</h1>
+          <h1>{lang === 'th' ? 'มุมโต๊ะทำงานของฉัน' : 'Your little campus corner'}</h1>
           <p>
             {lang === 'th'
               ? 'พื้นที่เล็ก ๆ บนโต๊ะทำงาน สำหรับทุกความคิดเห็นในมหาวิทยาลัย'
@@ -748,7 +748,14 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             <div className="scard-inner">
               <div className="scard-photo">
                 {savedCard.photoDataUrl ? (
-                  <img src={savedCard.photoDataUrl} alt={savedCard.displayName} />
+                  <img
+                    src={savedCard.photoDataUrl}
+                    alt={savedCard.displayName}
+                    style={{
+                      objectFit: 'contain',
+                      transform: `translate(${savedCard.photoX}%, ${savedCard.photoY}%) scale(${savedCard.photoZoom})`,
+                    }}
+                  />
                 ) : (
                   <span>{(savedCard.displayName || 'S').charAt(0).toUpperCase()}</span>
                 )}
@@ -881,7 +888,14 @@ export const CozyDeskScene: React.FC<CozyDeskSceneProps> = ({
             <button type="button" className="desk-mobile-tile" onClick={() => setCardModalOpen(true)}>
               <div className="mtile-avatar">
                 {savedCard.photoDataUrl ? (
-                  <img src={savedCard.photoDataUrl} alt={savedCard.displayName} />
+                  <img
+                    src={savedCard.photoDataUrl}
+                    alt={savedCard.displayName}
+                    style={{
+                      objectFit: 'contain',
+                      transform: `translate(${savedCard.photoX}%, ${savedCard.photoY}%) scale(${savedCard.photoZoom})`,
+                    }}
+                  />
                 ) : (
                   <span>{(savedCard.displayName || 'S').charAt(0).toUpperCase()}</span>
                 )}

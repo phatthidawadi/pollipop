@@ -438,33 +438,70 @@ export const Navbar: React.FC = () => {
       <div className="navbar-right">
         {user && (
           <nav className="nav-links" aria-label="Main navigation">
-            <Link
-              to={homePath}
-              className={`nav-link ${
-                location.pathname === '/surveys' && !location.search.includes('view=board')
-                  ? 'active'
-                  : isOwner && isMySurveysActive
-                  ? 'active'
-                  : ''
-              }`}
-            >
-              {t('navHome')}
-            </Link>
-            <Link
-              to={isOwner ? '/owner/surveys' : '/surveys?view=board'}
-              className={`nav-link ${
-                !isOwner &&
-                (location.search.includes('view=board') ||
-                  location.pathname.startsWith('/surveys/'))
-                  ? 'active'
-                  : ''
-              }`}
-            >
-              {isOwner ? t('navMySurveys') : t('navSurveys')}
-            </Link>
-            <Link to="/profile" className={`nav-link ${isProfileActive ? 'active' : ''}`} data-testid="nav-profile-link">
-              {t('navProfile')}
-            </Link>
+            {isOwner ? (
+              <>
+                <Link
+                  to="/owner/surveys"
+                  className={`nav-link ${
+                    location.pathname === '/owner/surveys' ||
+                    (location.pathname.startsWith('/owner/surveys/') &&
+                      location.pathname !== '/owner/surveys/new')
+                      ? 'active'
+                      : ''
+                  }`}
+                  data-testid="nav-manage-link"
+                >
+                  {t('navMySurveys')}
+                </Link>
+                <Link
+                  to="/owner/surveys/new"
+                  className={`nav-link ${
+                    location.pathname === '/owner/surveys/new' ? 'active' : ''
+                  }`}
+                  data-testid="nav-create-link"
+                >
+                  {lang === 'th' ? 'สร้างแบบสอบถาม' : 'Create'}
+                </Link>
+                <Link
+                  to="/profile"
+                  className={`nav-link ${isProfileActive ? 'active' : ''}`}
+                  data-testid="nav-profile-link"
+                >
+                  {t('navProfile')}
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link
+                  to={homePath}
+                  className={`nav-link ${
+                    location.pathname === '/surveys' && !location.search.includes('view=board')
+                      ? 'active'
+                      : ''
+                  }`}
+                >
+                  {t('navHome')}
+                </Link>
+                <Link
+                  to="/surveys?view=board"
+                  className={`nav-link ${
+                    location.search.includes('view=board') ||
+                    location.pathname.startsWith('/surveys/')
+                      ? 'active'
+                      : ''
+                  }`}
+                >
+                  {t('navSurveys')}
+                </Link>
+                <Link
+                  to="/profile"
+                  className={`nav-link ${isProfileActive ? 'active' : ''}`}
+                  data-testid="nav-profile-link"
+                >
+                  {t('navProfile')}
+                </Link>
+              </>
+            )}
           </nav>
         )}
 
@@ -804,11 +841,13 @@ interface OwnerSurveyItem {
 }
 
 const OwnerDashboardPage: React.FC = () => {
+  const { lang, t, localizeSampleText } = useLanguage();
   const [surveys, setSurveys] = useState<OwnerSurveyItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT' | 'CLOSED'>('ALL');
+  const [sortBy, setSortBy] = useState<'latest' | 'oldest' | 'responses'>('latest');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const loadSurveys = async () => {
@@ -818,7 +857,7 @@ const OwnerDashboardPage: React.FC = () => {
       const data = await apiRequest<OwnerSurveyItem[]>('/api/surveys');
       setSurveys(data);
     } catch (err: any) {
-      setError(err.message || 'ไม่สามารถโหลดรายการแบบสอบถามได้');
+      setError(err.message || (lang === 'th' ? 'ไม่สามารถโหลดรายการแบบสอบถามได้' : 'Failed to load surveys.'));
     } finally {
       setLoading(false);
     }
@@ -834,7 +873,7 @@ const OwnerDashboardPage: React.FC = () => {
       await apiRequest(`/api/surveys/${id}/publish`, { method: 'POST' });
       await loadSurveys();
     } catch (err: any) {
-      setError(err.message || 'ไม่สามารถเผยแพร่แบบสอบถามได้');
+      setError(err.message || (lang === 'th' ? 'ไม่สามารถเผยแพร่แบบสอบถามได้' : 'Failed to publish survey.'));
     }
   };
 
@@ -844,7 +883,7 @@ const OwnerDashboardPage: React.FC = () => {
       await apiRequest(`/api/surveys/${id}/close`, { method: 'POST' });
       await loadSurveys();
     } catch (err: any) {
-      setError(err.message || 'ไม่สามารถปิดรับคำตอบได้');
+      setError(err.message || (lang === 'th' ? 'ไม่สามารถปิดรับคำตอบได้' : 'Failed to close survey.'));
     }
   };
 
@@ -865,7 +904,7 @@ const OwnerDashboardPage: React.FC = () => {
   }, [surveys]);
 
   const filteredSurveys = useMemo(() => {
-    return surveys.filter((s) => {
+    const list = surveys.filter((s) => {
       if (statusFilter !== 'ALL' && s.status !== statusFilter) return false;
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
@@ -875,7 +914,14 @@ const OwnerDashboardPage: React.FC = () => {
       }
       return true;
     });
-  }, [surveys, statusFilter, searchQuery]);
+    if (sortBy === 'oldest') {
+      return [...list].reverse();
+    }
+    if (sortBy === 'responses') {
+      return [...list].sort((a, b) => (b.responseCount || 0) - (a.responseCount || 0));
+    }
+    return list;
+  }, [surveys, statusFilter, searchQuery, sortBy]);
 
   return (
     <div className="container">
@@ -883,15 +929,15 @@ const OwnerDashboardPage: React.FC = () => {
       <HeroBanner />
 
       {/* Section Header */}
-      <div className="section-meta-tag">YOUR LITTLE CORNER</div>
+      <div className="section-meta-tag">{lang === 'th' ? 'มุมเล็ก ๆ ของฉัน' : 'YOUR LITTLE CORNER'}</div>
       <div className="page-header">
         <div>
           <h2 className="page-title">
-            <span>แบบสอบถามของฉัน</span>
+            <span>{t('ownerCornerTitle')}</span>
             <span className="title-count-badge">{counts.total}</span>
           </h2>
           <p className="page-desc">
-            ทุกคำตอบ คือจุดเริ่มต้นของสิ่งที่ดีขึ้น
+            {t('ownerCornerSub')}
           </p>
         </div>
         <Link
@@ -899,7 +945,7 @@ const OwnerDashboardPage: React.FC = () => {
           className="btn-primary-create"
           data-testid="create-survey-link"
         >
-          + สร้างแบบสอบถามใหม่
+          {t('createNewSurvey')}
         </Link>
       </div>
 
@@ -910,20 +956,35 @@ const OwnerDashboardPage: React.FC = () => {
           <input
             type="text"
             className="search-input"
-            placeholder="ค้นหาแบบสอบถาม..."
+            placeholder={t('searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
           <span className="search-shortcut-pill">/</span>
         </div>
 
-        <div className="sort-dropdown">
-          <span>เรียงตาม</span>
-          <span className="value">ล่าสุด</span>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="6 9 12 15 18 9" />
-          </svg>
-        </div>
+        <label className="sort-dropdown" style={{ cursor: 'pointer' }}>
+          <span>{lang === 'th' ? 'เรียงตาม' : 'Sort by'}</span>
+          <select
+            aria-label={lang === 'th' ? 'เรียงลำดับแบบสอบถาม' : 'Sort surveys'}
+            data-testid="owner-sort-select"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'latest' | 'oldest' | 'responses')}
+            style={{
+              border: 'none',
+              background: 'transparent',
+              color: 'var(--text-main)',
+              fontWeight: 600,
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              outline: 'none',
+            }}
+          >
+            <option value="latest">{lang === 'th' ? 'ล่าสุด' : 'Latest'}</option>
+            <option value="oldest">{lang === 'th' ? 'เก่าสุด' : 'Oldest'}</option>
+            <option value="responses">{lang === 'th' ? 'ผู้ตอบมากสุด' : 'Most Responses'}</option>
+          </select>
+        </label>
       </div>
 
       {/* Status Filter Tabs */}
@@ -934,7 +995,7 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'ALL' ? 'active' : ''}`}
             onClick={() => setStatusFilter('ALL')}
           >
-            <span>ทั้งหมด</span>
+            <span>{t('filterAll')}</span>
             <span className="tab-pill">{counts.total}</span>
           </button>
           <button
@@ -942,7 +1003,7 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'PUBLISHED' ? 'active' : ''}`}
             onClick={() => setStatusFilter('PUBLISHED')}
           >
-            <span>เปิดรับคำตอบ</span>
+            <span>{t('filterPublished')}</span>
             <span className="tab-pill">{counts.published}</span>
           </button>
           <button
@@ -950,7 +1011,7 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'DRAFT' ? 'active' : ''}`}
             onClick={() => setStatusFilter('DRAFT')}
           >
-            <span>ฉบับร่าง</span>
+            <span>{t('filterDraft')}</span>
             <span className="tab-pill">{counts.draft}</span>
           </button>
           <button
@@ -958,18 +1019,18 @@ const OwnerDashboardPage: React.FC = () => {
             className={`tab-btn ${statusFilter === 'CLOSED' ? 'active' : ''}`}
             onClick={() => setStatusFilter('CLOSED')}
           >
-            <span>ปิดรับคำตอบ</span>
+            <span>{t('filterClosed')}</span>
             <span className="tab-pill">{counts.closed}</span>
           </button>
         </div>
         <div className="tabs-total-count">
-          {filteredSurveys.length} แบบสอบถาม
+          {filteredSurveys.length} {t('surveysCountSuffix')}
         </div>
       </div>
 
       {copiedId && (
         <div className="alert-success" style={{ padding: '0.65rem 1rem', marginBottom: '1rem', fontSize: '0.88rem' }}>
-          คัดลอกลิงก์แบบสอบถามสำหรับแชร์ให้นักศึกษาเรียบร้อยแล้ว!
+          {t('shareCopied')}
         </div>
       )}
 
@@ -981,20 +1042,22 @@ const OwnerDashboardPage: React.FC = () => {
 
       {loading ? (
         <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          กำลังโหลดข้อมูลแบบสอบถาม...
+          {t('loadingSurveys')}
         </div>
       ) : filteredSurveys.length === 0 ? (
         <div className="empty-state" data-testid="empty-surveys">
           <CandyJarIllustration />
-          <div className="empty-state-title">ไม่พบแบบสอบถามตามเงื่อนไข</div>
+          <div className="empty-state-title">{t('emptyBoardTitle')}</div>
           <div className="empty-state-text">
             {surveys.length === 0
-              ? 'คุณยังไม่มีแบบสอบถามที่สร้างขึ้น กดปุ่มสร้างแบบสอบถามใหม่เพื่อเริ่มออกแบบคำถาม'
-              : 'ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการแบบสอบถามอื่น'}
+              ? (lang === 'th'
+                  ? 'คุณยังไม่มีแบบสอบถามที่สร้างขึ้น กดปุ่มสร้างแบบสอบถามใหม่เพื่อเริ่มออกแบบคำถาม'
+                  : 'You have not created any surveys yet. Click Create New Survey to get started.')
+              : t('emptyBoardFiltered')}
           </div>
           {surveys.length === 0 && (
             <Link to="/owner/surveys/new" className="btn-primary-create">
-              + สร้างแบบสอบถามแรกของคุณ
+              {t('createNewSurvey')}
             </Link>
           )}
         </div>
@@ -1010,9 +1073,9 @@ const OwnerDashboardPage: React.FC = () => {
                     {category.icon}
                   </div>
                   <div className="survey-details">
-                    <h3 className="survey-title-text">{s.title}</h3>
+                    <h3 className="survey-title-text">{localizeSampleText(s.title)}</h3>
                     {s.description && (
-                      <p className="survey-desc-text">{s.description}</p>
+                      <p className="survey-desc-text">{localizeSampleText(s.description)}</p>
                     )}
                     <div className="survey-meta-row">
                       <span
@@ -1026,16 +1089,18 @@ const OwnerDashboardPage: React.FC = () => {
                         data-testid={`survey-status-${s.id}`}
                       >
                         {s.status === 'DRAFT'
-                          ? 'ฉบับร่าง (DRAFT)'
+                          ? t('statusDraft')
                           : s.status === 'PUBLISHED'
-                          ? 'เปิดรับคำตอบ (PUBLISHED)'
-                          : 'ปิดรับคำตอบ (CLOSED)'}
+                          ? t('statusPublished')
+                          : t('statusClosed')}
                       </span>
                       <span className="meta-dot">•</span>
-                      <span>{s.questionCount} คำถาม</span>
+                      <span>{s.questionCount} {t('questionsUnit')}</span>
                       <span className="meta-dot">•</span>
                       <span>
-                        {s.responseCount > 0 ? `ผู้ตอบแล้ว ${s.responseCount} คน` : 'ยังไม่มีผู้ตอบ'}
+                        {s.responseCount > 0
+                          ? `${s.responseCount} ${t('responsesUnit')}`
+                          : t('noResponsesYet')}
                       </span>
                     </div>
                   </div>
@@ -1047,7 +1112,8 @@ const OwnerDashboardPage: React.FC = () => {
                     type="button"
                     className="icon-action-btn"
                     onClick={() => handleShareLink(s.id)}
-                    title="คัดลอกลิงก์สำหรับแชร์"
+                    title={lang === 'th' ? 'คัดลอกลิงก์สำหรับแชร์' : 'Copy share link'}
+                    aria-label={lang === 'th' ? 'คัดลอกลิงก์สำหรับแชร์' : 'Copy share link'}
                   >
                     <ShareLinkIcon />
                   </button>
@@ -1060,7 +1126,7 @@ const OwnerDashboardPage: React.FC = () => {
                         style={{ fontSize: '0.8rem', padding: '0.35rem 0.65rem' }}
                         data-testid={`edit-survey-link-${s.id}`}
                       >
-                        แก้ไข (Edit)
+                        {lang === 'th' ? 'แก้ไข' : 'Edit'}
                       </Link>
                       <button
                         type="button"
@@ -1068,7 +1134,7 @@ const OwnerDashboardPage: React.FC = () => {
                         onClick={() => handlePublish(s.id)}
                         data-testid={`publish-btn-${s.id}`}
                       >
-                        เผยแพร่ (Publish)
+                        {t('publishBtn')}
                       </button>
                     </>
                   )}
@@ -1081,7 +1147,7 @@ const OwnerDashboardPage: React.FC = () => {
                       onClick={() => handleClose(s.id)}
                       data-testid={`close-btn-${s.id}`}
                     >
-                      ปิดรับคำตอบ (Close)
+                      {t('closeSurveyBtn')}
                     </button>
                   )}
 
@@ -1091,18 +1157,8 @@ const OwnerDashboardPage: React.FC = () => {
                     data-testid={`summary-link-${s.id}`}
                   >
                     <BarChartIcon />
-                    <span>ดูผลสรุป (Summary)</span>
+                    <span>{t('summaryBtn')}</span>
                   </Link>
-
-                  <button
-                    type="button"
-                    className="icon-action-btn"
-                    title="ตัวเลือกเพิ่มเติม"
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <polyline points="6 9 12 15 18 9" />
-                    </svg>
-                  </button>
                 </div>
               </div>
             </div>
@@ -1111,7 +1167,7 @@ const OwnerDashboardPage: React.FC = () => {
       )}
 
       {/* Sweet Footer Note */}
-      <div className="sweet-footer">ความคิดเห็นของเธอมีความหมายเสมอ ♡ 🍬</div>
+      <div className="sweet-footer">{t('footerNote')}</div>
     </div>
   );
 };
@@ -1156,6 +1212,7 @@ interface EditSurveyDetailDto {
 
 const EditSurveyPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { lang, t } = useLanguage();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED' | 'CLOSED'>('DRAFT');
@@ -1292,7 +1349,7 @@ const EditSurveyPage: React.FC = () => {
   if (loading) {
     return (
       <div className="container">
-        <div className="empty-state">กำลังโหลดข้อมูลแบบสอบถาม...</div>
+        <div className="empty-state">{t('loadingSurvey')}</div>
       </div>
     );
   }
@@ -1304,10 +1361,10 @@ const EditSurveyPage: React.FC = () => {
       <div className="page-header">
         <div>
           <Link to="/owner/surveys" style={{ fontSize: '0.88rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
-            ← กลับหน้าจัดการแบบสอบถาม
+            ← {t('backToManage')}
           </Link>
           <h2 className="page-title" style={{ marginTop: '0.35rem' }}>
-            แก้ไขแบบสอบถามฉบับร่าง (Edit Draft Survey)
+            {lang === 'th' ? 'แก้ไขแบบสอบถามฉบับร่าง' : 'Edit Draft Survey'}
           </h2>
         </div>
       </div>
@@ -1327,7 +1384,7 @@ const EditSurveyPage: React.FC = () => {
       <form onSubmit={handleSubmit} className="card" style={{ opacity: status !== 'DRAFT' ? 0.65 : 1 }}>
         <fieldset disabled={status !== 'DRAFT' || submitting} style={{ border: 'none', padding: 0, margin: 0 }}>
           <div className="form-group">
-            <label className="form-label">ชื่อแบบสอบถาม *</label>
+            <label className="form-label">{lang === 'th' ? 'ชื่อแบบสอบถาม *' : 'Survey Title *'}</label>
             <input
               type="text"
               className="input"
@@ -1339,7 +1396,7 @@ const EditSurveyPage: React.FC = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label">คำอธิบาย</label>
+            <label className="form-label">{lang === 'th' ? 'คำอธิบาย' : 'Description'}</label>
             <textarea
               className="textarea"
               value={description}
@@ -1350,26 +1407,26 @@ const EditSurveyPage: React.FC = () => {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
             <div className="form-group">
-              <label className="form-label">โหมดแบบสอบถาม</label>
+              <label className="form-label">{lang === 'th' ? 'โหมดแบบสอบถาม' : 'Privacy Mode'}</label>
               <select
                 className="select"
                 value={mode}
                 onChange={(e) => setMode(e.target.value as 'IDENTIFIED' | 'ANONYMOUS')}
               >
-                <option value="IDENTIFIED">ระบุตัวตน (IDENTIFIED)</option>
-                <option value="ANONYMOUS">ไม่ระบุตัวตน (ANONYMOUS)</option>
+                <option value="IDENTIFIED">{lang === 'th' ? 'ระบุตัวตน (IDENTIFIED)' : 'Identified (IDENTIFIED)'}</option>
+                <option value="ANONYMOUS">{lang === 'th' ? 'ไม่ระบุตัวตน (ANONYMOUS)' : 'Anonymous (ANONYMOUS)'}</option>
               </select>
             </div>
 
             <div className="form-group">
-              <label className="form-label">ภาควิชาเป้าหมาย (Target Department)</label>
+              <label className="form-label">{lang === 'th' ? 'ภาควิชาเป้าหมาย' : 'Target Department'}</label>
               <select
                 className="select"
                 value={targetDepartment}
                 onChange={(e) => setTargetDepartment(e.target.value)}
                 data-testid="edit-survey-dept-select"
               >
-                <option value="">All Departments (ทุกภาควิชา)</option>
+                <option value="">{lang === 'th' ? 'ทุกภาควิชา' : 'All Departments'}</option>
                 <option value="CPE">CPE</option>
                 <option value="ENV">ENV</option>
                 <option value="ME">ME</option>
@@ -1381,7 +1438,9 @@ const EditSurveyPage: React.FC = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label">วันเวลาปิดรับคำตอบอัตโนมัติ (Optional)</label>
+            <label className="form-label">
+              {lang === 'th' ? 'วันเวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)' : 'Auto-Close Deadline (Optional)'}
+            </label>
             <input
               type="datetime-local"
               className="input"
@@ -1391,11 +1450,13 @@ const EditSurveyPage: React.FC = () => {
             />
           </div>
 
-          <h3 style={{ marginTop: '1.25rem', marginBottom: '0.75rem' }}>รายการคำถาม ({questions.length})</h3>
+          <h3 style={{ marginTop: '1.25rem', marginBottom: '0.75rem' }}>
+            {lang === 'th' ? `รายการคำถาม (${questions.length})` : `Questions (${questions.length})`}
+          </h3>
           {questions.map((q, qIdx) => (
             <div key={qIdx} className="question-box" style={{ marginBottom: '1rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <strong>คำถามข้อที่ {qIdx + 1}</strong>
+                <strong>{lang === 'th' ? `คำถามข้อที่ ${qIdx + 1}` : `Question ${qIdx + 1}`}</strong>
                 <div style={{ display: 'flex', gap: '0.35rem' }}>
                   <button type="button" className="btn btn-outline" onClick={() => moveQuestion(qIdx, -1)} disabled={qIdx === 0}>
                     ↑
@@ -1410,7 +1471,7 @@ const EditSurveyPage: React.FC = () => {
                   </button>
                   {questions.length > 1 && (
                     <button type="button" className="btn btn-danger" onClick={() => removeQuestion(qIdx)}>
-                      ลบข้อนี้
+                      {lang === 'th' ? 'ลบข้อนี้' : 'Remove'}
                     </button>
                   )}
                 </div>
@@ -1422,7 +1483,7 @@ const EditSurveyPage: React.FC = () => {
                   className="input"
                   value={q.text}
                   onChange={(e) => updateQuestion(qIdx, { text: e.target.value })}
-                  placeholder="ข้อความคำถาม"
+                  placeholder={lang === 'th' ? 'ข้อความคำถาม' : 'Question text'}
                   required
                 />
               </div>
@@ -1434,10 +1495,10 @@ const EditSurveyPage: React.FC = () => {
                   onChange={(e) => updateQuestion(qIdx, { type: e.target.value as SurveyQuestionType })}
                   style={{ maxWidth: '260px' }}
                 >
-                  <option value="SINGLE_CHOICE">ตัวเลือกเดียว (SINGLE_CHOICE)</option>
-                  <option value="MULTIPLE_CHOICE">หลายตัวเลือก (MULTIPLE_CHOICE)</option>
-                  <option value="RATING">ให้คะแนน 1–5 (RATING)</option>
-                  <option value="SHORT_TEXT">คำตอบสั้น (SHORT_TEXT)</option>
+                  <option value="SINGLE_CHOICE">{lang === 'th' ? 'ตัวเลือกเดียว (SINGLE_CHOICE)' : 'Single Choice (SINGLE_CHOICE)'}</option>
+                  <option value="MULTIPLE_CHOICE">{lang === 'th' ? 'หลายตัวเลือก (MULTIPLE_CHOICE)' : 'Multiple Choice (MULTIPLE_CHOICE)'}</option>
+                  <option value="RATING">{lang === 'th' ? 'ให้คะแนน 1–5 (RATING)' : 'Rating 1–5 (RATING)'}</option>
+                  <option value="SHORT_TEXT">{lang === 'th' ? 'คำตอบสั้น (SHORT_TEXT)' : 'Short Text (SHORT_TEXT)'}</option>
                 </select>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.9rem' }}>
                   <input
@@ -1445,7 +1506,7 @@ const EditSurveyPage: React.FC = () => {
                     checked={q.required}
                     onChange={(e) => updateQuestion(qIdx, { required: e.target.checked })}
                   />
-                  บังคับตอบ (Required)
+                  {t('requiredLabel')}
                 </label>
               </div>
 
@@ -1458,7 +1519,7 @@ const EditSurveyPage: React.FC = () => {
                         className="input"
                         value={opt}
                         onChange={(e) => updateOption(qIdx, optIdx, e.target.value)}
-                        placeholder={`ตัวเลือกที่ ${optIdx + 1}`}
+                        placeholder={lang === 'th' ? `ตัวเลือกที่ ${optIdx + 1}` : `Option ${optIdx + 1}`}
                         required
                       />
                       {q.options.length > 2 && (
@@ -1470,7 +1531,7 @@ const EditSurveyPage: React.FC = () => {
                   ))}
                   {q.options.length < 10 && (
                     <button type="button" className="btn btn-outline" onClick={() => addOption(qIdx)}>
-                      + เพิ่มตัวเลือก
+                      {lang === 'th' ? '+ เพิ่มตัวเลือก' : '+ Add Option'}
                     </button>
                   )}
                 </div>
@@ -1480,10 +1541,12 @@ const EditSurveyPage: React.FC = () => {
 
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.25rem' }}>
             <button type="button" className="btn btn-outline" onClick={addQuestion}>
-              + เพิ่มคำถาม
+              {lang === 'th' ? '+ เพิ่มคำถาม' : '+ Add Question'}
             </button>
             <button type="submit" className="btn btn-primary" data-testid="save-edit-survey-btn" disabled={submitting}>
-              {submitting ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข (Save Draft)'}
+              {submitting
+                ? (lang === 'th' ? 'กำลังบันทึก...' : 'Saving...')
+                : (lang === 'th' ? 'บันทึกการแก้ไข' : 'Save Draft')}
             </button>
           </div>
         </fieldset>
@@ -1493,6 +1556,7 @@ const EditSurveyPage: React.FC = () => {
 };
 
 const CreateSurveyPage: React.FC = () => {
+  const { lang, t } = useLanguage();
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -1504,7 +1568,7 @@ const CreateSurveyPage: React.FC = () => {
       text: '',
       type: 'SINGLE_CHOICE',
       required: true,
-      options: ['ดีมาก', 'ดี'],
+      options: lang === 'th' ? ['ดีมาก', 'ดี'] : ['Excellent', 'Good'],
     },
   ]);
   const [error, setError] = useState<string | null>(null);
@@ -1514,7 +1578,12 @@ const CreateSurveyPage: React.FC = () => {
   const addQuestion = () => {
     setQuestions((prev) => [
       ...prev,
-      { text: '', type: 'RATING', required: true, options: ['ตัวเลือก 1', 'ตัวเลือก 2'] },
+      {
+        text: '',
+        type: 'RATING',
+        required: true,
+        options: lang === 'th' ? ['ตัวเลือก 1', 'ตัวเลือก 2'] : ['Option 1', 'Option 2'],
+      },
     ]);
   };
 
@@ -1529,7 +1598,9 @@ const CreateSurveyPage: React.FC = () => {
   const addOption = (qIdx: number) => {
     setQuestions((prev) =>
       prev.map((q, i) =>
-        i === qIdx ? { ...q, options: [...q.options, `ตัวเลือก ${q.options.length + 1}`] } : q
+        i === qIdx
+          ? { ...q, options: [...q.options, lang === 'th' ? `ตัวเลือก ${q.options.length + 1}` : `Option ${q.options.length + 1}`] }
+          : q
       )
     );
   };
@@ -1596,9 +1667,13 @@ const CreateSurveyPage: React.FC = () => {
   return (
     <div className="container" style={{ maxWidth: 840 }}>
       <div className="card">
-        <h2 style={{ marginTop: 0, fontSize: '1.45rem' }}>สร้างแบบสอบถามใหม่ (Create Draft Survey)</h2>
+        <h2 style={{ marginTop: 0, fontSize: '1.45rem' }}>
+          {lang === 'th' ? 'สร้างแบบสอบถามใหม่' : 'Create Draft Survey'}
+        </h2>
         <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-          กำหนดชื่อ วัตถุประสงค์ คำอธิบาย และสร้างชุดคำถามสำหรับสำรวจความคิดเห็นของนักศึกษา
+          {lang === 'th'
+            ? 'กำหนดชื่อ วัตถุประสงค์ คำอธิบาย และสร้างชุดคำถามสำหรับสำรวจความคิดเห็นของนักศึกษา'
+            : 'Configure the title, description, privacy mode, target department, deadline, and questions.'}
         </p>
 
         {error && (
@@ -1609,32 +1684,40 @@ const CreateSurveyPage: React.FC = () => {
 
         <form onSubmit={handleSubmit} noValidate>
           <div className="form-group">
-            <label htmlFor="survey-title">ชื่อแบบสอบถาม *</label>
+            <label htmlFor="survey-title">{lang === 'th' ? 'ชื่อแบบสอบถาม *' : 'Survey Title *'}</label>
             <input
               id="survey-title"
               className="input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="เช่น ความพึงพอใจต่อบริการพื้นที่การเรียนรู้ในมหาวิทยาลัย"
+              placeholder={
+                lang === 'th'
+                  ? 'เช่น ความพึงพอใจต่อบริการพื้นที่การเรียนรู้ในมหาวิทยาลัย'
+                  : 'e.g. Campus Study Space Satisfaction Survey'
+              }
               data-testid="survey-title-input"
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="survey-desc">คำอธิบายเพิ่มเติม</label>
+            <label htmlFor="survey-desc">{lang === 'th' ? 'คำอธิบายเพิ่มเติม' : 'Description'}</label>
             <textarea
               id="survey-desc"
               className="textarea"
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="คำชี้แจง วัตถุประสงค์ หรือระยะเวลาการสำรวจสำหรับผู้ตอบแบบสอบถาม"
+              placeholder={
+                lang === 'th'
+                  ? 'คำชี้แจง วัตถุประสงค์ หรือระยะเวลาการสำรวจสำหรับผู้ตอบแบบสอบถาม'
+                  : 'Purpose, instructions, or survey schedule for respondents'
+              }
               data-testid="survey-desc-input"
             />
           </div>
 
           <div className="form-group">
-            <label htmlFor="survey-mode">โหมดความเป็นส่วนตัวของแบบสอบถาม</label>
+            <label htmlFor="survey-mode">{lang === 'th' ? 'โหมดความเป็นส่วนตัวของแบบสอบถาม' : 'Privacy Mode'}</label>
             <select
               id="survey-mode"
               className="select"
@@ -1642,13 +1725,21 @@ const CreateSurveyPage: React.FC = () => {
               onChange={(e) => setMode(e.target.value as 'IDENTIFIED' | 'ANONYMOUS')}
               data-testid="survey-mode-select"
             >
-              <option value="IDENTIFIED">IDENTIFIED (ระบุตัวตน — นักศึกษาตรวจดูคำตอบของตนเองย้อนหลังได้)</option>
-              <option value="ANONYMOUS">ANONYMOUS (ไม่ระบุตัวตน — บันทึกผลแบบ Decoupled เพื่อคุ้มครองความเป็นส่วนตัว)</option>
+              <option value="IDENTIFIED">
+                {lang === 'th'
+                  ? 'IDENTIFIED (ระบุตัวตน — นักศึกษาตรวจดูคำตอบของตนเองย้อนหลังได้)'
+                  : 'IDENTIFIED (Respondents can view their own submitted answers)'}
+              </option>
+              <option value="ANONYMOUS">
+                {lang === 'th'
+                  ? 'ANONYMOUS (ไม่ระบุตัวตน — บันทึกผลแบบ Decoupled เพื่อคุ้มครองความเป็นส่วนตัว)'
+                  : 'ANONYMOUS (Decoupled storage for full respondent privacy)'}
+              </option>
             </select>
           </div>
 
           <div className="form-group">
-            <label htmlFor="survey-target-dept">ภาควิชาเป้าหมาย (Target Department)</label>
+            <label htmlFor="survey-target-dept">{lang === 'th' ? 'ภาควิชาเป้าหมาย' : 'Target Department'}</label>
             <select
               id="survey-target-dept"
               className="select"
@@ -1656,7 +1747,7 @@ const CreateSurveyPage: React.FC = () => {
               onChange={(e) => setTargetDepartment(e.target.value)}
               data-testid="survey-target-dept-select"
             >
-              <option value="">All Departments (ทุกภาควิชา)</option>
+              <option value="">{lang === 'th' ? 'ทุกภาควิชา' : 'All Departments'}</option>
               <option value="CPE">CPE</option>
               <option value="ENV">ENV</option>
               <option value="ME">ME</option>
@@ -1667,7 +1758,9 @@ const CreateSurveyPage: React.FC = () => {
           </div>
 
           <div className="form-group">
-            <label htmlFor="survey-closes-at">กำหนดวันเวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)</label>
+            <label htmlFor="survey-closes-at">
+              {lang === 'th' ? 'กำหนดวันเวลาปิดรับคำตอบอัตโนมัติ (ไม่บังคับ)' : 'Auto-Close Deadline (Optional)'}
+            </label>
             <input
               id="survey-closes-at"
               type="datetime-local"
@@ -1677,12 +1770,16 @@ const CreateSurveyPage: React.FC = () => {
               data-testid="survey-closes-at-input"
             />
             <small style={{ color: 'var(--text-muted)', fontSize: '0.82rem', display: 'block', marginTop: '0.25rem' }}>
-              หากเว้นว่าง แบบสอบถามจะเปิดรับคำตอบจนกว่าเจ้าของแบบสอบถามจะกดปิดด้วยตนเอง
+              {lang === 'th'
+                ? 'หากเว้นว่าง แบบสอบถามจะเปิดรับคำตอบจนกว่าเจ้าของแบบสอบถามจะกดปิดด้วยตนเอง'
+                : 'Leave empty to keep the survey open until manually closed by the owner.'}
             </small>
           </div>
 
           <hr style={{ margin: '1.75rem 0', borderColor: 'var(--border-subtle)' }} />
-          <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem' }}>รายการคำถาม ({questions.length} ข้อ)</h3>
+          <h3 style={{ fontSize: '1.2rem', marginBottom: '1rem' }}>
+            {lang === 'th' ? `รายการคำถาม (${questions.length} ข้อ)` : `Questions (${questions.length})`}
+          </h3>
 
           {questions.map((q, qIdx) => (
             <div
@@ -1693,7 +1790,7 @@ const CreateSurveyPage: React.FC = () => {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
                 <strong style={{ color: 'var(--candy-pink-500)', fontSize: '0.98rem' }}>
-                  คำถามข้อที่ {qIdx + 1}
+                  {lang === 'th' ? `คำถามข้อที่ ${qIdx + 1}` : `Question ${qIdx + 1}`}
                 </strong>
                 {questions.length > 1 && (
                   <button
@@ -1702,25 +1799,25 @@ const CreateSurveyPage: React.FC = () => {
                     style={{ padding: '0.3rem 0.75rem', fontSize: '0.8rem' }}
                     onClick={() => removeQuestion(qIdx)}
                   >
-                    ลบข้อนี้
+                    {lang === 'th' ? 'ลบข้อนี้' : 'Remove'}
                   </button>
                 )}
               </div>
 
               <div className="form-group">
-                <label>โจทย์คำถาม *</label>
+                <label>{lang === 'th' ? 'โจทย์คำถาม *' : 'Question Prompt *'}</label>
                 <input
                   className="input"
                   value={q.text}
                   onChange={(e) => updateQuestion(qIdx, { text: e.target.value })}
-                  placeholder="กรอกโจทย์คำถามที่ต้องการถามนักศึกษา"
+                  placeholder={lang === 'th' ? 'กรอกโจทย์คำถามที่ต้องการถามนักศึกษา' : 'Enter question text'}
                   data-testid={`question-text-${qIdx}`}
                 />
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: 240 }}>
-                  <label>ประเภทคำถาม</label>
+                  <label>{lang === 'th' ? 'ประเภทคำถาม' : 'Question Type'}</label>
                   <select
                     className="select"
                     value={q.type}
@@ -1731,10 +1828,18 @@ const CreateSurveyPage: React.FC = () => {
                     }
                     data-testid={`question-type-${qIdx}`}
                   >
-                    <option value="SINGLE_CHOICE">ตัวเลือกเดียว (SINGLE_CHOICE 2–10 ตัวเลือก)</option>
-                    <option value="MULTIPLE_CHOICE">หลายตัวเลือก (MULTIPLE_CHOICE 2–10 ตัวเลือก)</option>
-                    <option value="RATING">เรตติ้งคะแนน 1–5 (RATING)</option>
-                    <option value="SHORT_TEXT">คำตอบข้อความสั้น (SHORT_TEXT สูงสุด 1,000 ตัวอักษร)</option>
+                    <option value="SINGLE_CHOICE">
+                      {lang === 'th' ? 'ตัวเลือกเดียว (SINGLE_CHOICE 2–10 ตัวเลือก)' : 'Single Choice (2–10 options)'}
+                    </option>
+                    <option value="MULTIPLE_CHOICE">
+                      {lang === 'th' ? 'หลายตัวเลือก (MULTIPLE_CHOICE 2–10 ตัวเลือก)' : 'Multiple Choice (2–10 options)'}
+                    </option>
+                    <option value="RATING">
+                      {lang === 'th' ? 'เรตติ้งคะแนน 1–5 (RATING)' : 'Rating Scale 1–5 (RATING)'}
+                    </option>
+                    <option value="SHORT_TEXT">
+                      {lang === 'th' ? 'คำตอบข้อความสั้น (SHORT_TEXT สูงสุด 1,000 ตัวอักษร)' : 'Short Text (max 1,000 chars)'}
+                    </option>
                   </select>
                 </div>
 
@@ -1745,14 +1850,14 @@ const CreateSurveyPage: React.FC = () => {
                     onChange={(e) => updateQuestion(qIdx, { required: e.target.checked })}
                     data-testid={`question-required-${qIdx}`}
                   />
-                  จำเป็นต้องตอบ (Required)
+                  {t('requiredLabel')}
                 </label>
               </div>
 
               {(q.type === 'SINGLE_CHOICE' || q.type === 'MULTIPLE_CHOICE') && (
                 <div style={{ marginTop: '0.75rem' }}>
                   <label style={{ fontWeight: 600, display: 'block', marginBottom: '0.4rem', fontSize: '0.9rem' }}>
-                    ตัวเลือกคำตอบ (กำหนดได้ 2–10 ตัวเลือก)
+                    {lang === 'th' ? 'ตัวเลือกคำตอบ (กำหนดได้ 2–10 ตัวเลือก)' : 'Answer Options (2–10 choices)'}
                   </label>
                   {q.options.map((opt, optIdx) => (
                     <div
@@ -1763,7 +1868,7 @@ const CreateSurveyPage: React.FC = () => {
                         className="input"
                         value={opt}
                         onChange={(e) => updateOptionText(qIdx, optIdx, e.target.value)}
-                        placeholder={`ตัวเลือกที่ ${optIdx + 1}`}
+                        placeholder={lang === 'th' ? `ตัวเลือกที่ ${optIdx + 1}` : `Option ${optIdx + 1}`}
                         data-testid={`question-${qIdx}-option-${optIdx}`}
                       />
                       {q.options.length > 2 && (
@@ -1774,7 +1879,7 @@ const CreateSurveyPage: React.FC = () => {
                           onClick={() => removeOption(qIdx, optIdx)}
                           data-testid={`remove-option-${qIdx}-${optIdx}`}
                         >
-                          ลบ
+                          {lang === 'th' ? 'ลบ' : 'Remove'}
                         </button>
                       )}
                     </div>
@@ -1787,7 +1892,7 @@ const CreateSurveyPage: React.FC = () => {
                       onClick={() => addOption(qIdx)}
                       data-testid={`add-option-${qIdx}`}
                     >
-                      + เพิ่มตัวเลือก
+                      {lang === 'th' ? '+ เพิ่มตัวเลือก' : '+ Add Option'}
                     </button>
                   )}
                 </div>
@@ -1802,7 +1907,7 @@ const CreateSurveyPage: React.FC = () => {
               onClick={addQuestion}
               data-testid="add-question-btn"
             >
-              + เพิ่มข้อคำถาม
+              {lang === 'th' ? '+ เพิ่มข้อคำถาม' : '+ Add Question'}
             </button>
             <button
               type="submit"
@@ -1810,7 +1915,9 @@ const CreateSurveyPage: React.FC = () => {
               disabled={submitting}
               data-testid="save-survey-btn"
             >
-              {submitting ? 'กำลังบันทึก...' : 'บันทึกแบบสอบถามฉบับร่าง (Save Draft)'}
+              {submitting
+                ? (lang === 'th' ? 'กำลังบันทึก...' : 'Saving...')
+                : (lang === 'th' ? 'บันทึกแบบสอบถามฉบับร่าง' : 'Save Draft Survey')}
             </button>
           </div>
         </form>
@@ -1978,7 +2085,7 @@ const TakeSurveyPage: React.FC = () => {
   const [answers, setAnswers] = useState<
     Record<string, { optionId?: string; selectedOptionIds?: string[]; ratingValue?: number; textValue?: string }>
   >({});
-  const { t, localizeSampleText } = useLanguage();
+  const { lang, t, localizeSampleText } = useLanguage();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedResponse, setSubmittedResponse] = useState<any | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -2030,7 +2137,7 @@ const TakeSurveyPage: React.FC = () => {
     return (
       <div className="container" style={{ maxWidth: 760 }}>
         <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          กำลังโหลดแบบสอบถาม...
+          {t('loadingSurvey')}
         </div>
       </div>
     );
@@ -2064,7 +2171,7 @@ const TakeSurveyPage: React.FC = () => {
               {category.name}
             </span>
             <span className="badge badge-mode" style={{ marginLeft: '0.4rem', fontSize: '0.75rem' }}>
-              {survey.mode === 'ANONYMOUS' ? 'แบบสอบถามไม่ระบุชื่อ' : 'แบบสอบถามระบุตัวตน'}
+              {survey.mode === 'ANONYMOUS' ? t('modeAnonymous') : t('modeIdentified')}
             </span>
             {survey.closesAt && (
               <span
@@ -2073,17 +2180,21 @@ const TakeSurveyPage: React.FC = () => {
                 data-testid="take-survey-deadline-badge"
               >
                 {survey.isExpired
-                  ? `หมดเวลารับคำตอบแล้ว (${formatSurveyDeadline(survey.closesAt)})`
-                  : `ปิดรับคำตอบ: ${formatSurveyDeadline(survey.closesAt)}`}
+                  ? (lang === 'th'
+                      ? `หมดเวลารับคำตอบแล้ว (${formatSurveyDeadline(survey.closesAt)})`
+                      : `Expired (${formatSurveyDeadline(survey.closesAt)})`)
+                  : (lang === 'th'
+                      ? `ปิดรับคำตอบ: ${formatSurveyDeadline(survey.closesAt)}`
+                      : `Closes: ${formatSurveyDeadline(survey.closesAt)}`)}
               </span>
             )}
           </div>
         </div>
 
-        <h2 style={{ margin: '0 0 0.4rem 0', fontSize: '1.45rem' }}>{survey.title}</h2>
+        <h2 style={{ margin: '0 0 0.4rem 0', fontSize: '1.45rem' }}>{localizeSampleText(survey.title)}</h2>
         {survey.description && (
           <p style={{ color: 'var(--text-muted)', fontSize: '0.94rem', margin: '0 0 1rem 0' }}>
-            {survey.description}
+            {localizeSampleText(survey.description)}
           </p>
         )}
 
@@ -2091,10 +2202,10 @@ const TakeSurveyPage: React.FC = () => {
           <div className="alert-success" data-testid="submit-success" style={{ textAlign: 'center', padding: '2rem' }}>
             <CandySuccessIllustration />
             <h3 style={{ margin: '0.5rem 0 0.35rem 0', fontSize: '1.45rem', color: '#414C63' }}>
-              ขอบคุณที่แบ่งปันนะ ♡
+              {t('thankYouTitle')}
             </h3>
             <p style={{ margin: '0 0 1rem 0', color: 'var(--text-body)', fontSize: '0.92rem' }}>
-              ส่งคำตอบแบบสอบถามสำเร็จ! ทุกความคิดเห็นของเธอมีความหมายต่อมหาวิทยาลัยเสมอ
+              {t('thankYouSub')}
             </p>
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
               {survey.mode === 'IDENTIFIED' && (
@@ -2103,11 +2214,11 @@ const TakeSurveyPage: React.FC = () => {
                   className="btn btn-primary"
                   data-testid="confirmation-view-response-link"
                 >
-                  ตรวจสอบคำตอบของฉัน
+                  {t('viewMyResponseBtn')}
                 </Link>
               )}
               <Link to="/surveys" className="btn btn-outline">
-                กลับหน้ารายการแบบสอบถาม
+                {t('backToBoard')}
               </Link>
             </div>
           </div>
@@ -2126,11 +2237,11 @@ const TakeSurveyPage: React.FC = () => {
                   className="btn btn-primary"
                   data-testid="locked-view-response-link"
                 >
-                  ตรวจสอบคำตอบของฉัน
+                  {t('viewMyResponseBtn')}
                 </Link>
               )}
               <Link to="/surveys" className="btn btn-outline">
-                กลับหน้ารายการแบบสอบถาม
+                {t('backToBoard')}
               </Link>
             </div>
           </div>
@@ -2161,7 +2272,7 @@ const TakeSurveyPage: React.FC = () => {
                         {qIdx + 1}.
                       </span>
                       <span style={{ fontWeight: 600, fontSize: '1.02rem', color: 'var(--text-main)' }}>
-                        {q.text}
+                        {localizeSampleText(q.text)}
                       </span>
                       {q.required && (
                         <span style={{ color: 'var(--candy-pink-500)', fontWeight: 600, fontSize: '0.9rem' }}>
@@ -2195,7 +2306,7 @@ const TakeSurveyPage: React.FC = () => {
                               data-testid={`radio-q${qIdx}-opt${optIdx}`}
                               style={{ accentColor: '#f43f5e', transform: 'scale(1.15)' }}
                             />
-                            <span style={{ fontSize: '0.94rem' }}>{opt.text}</span>
+                            <span style={{ fontSize: '0.94rem' }}>{localizeSampleText(opt.text)}</span>
                           </label>
                         );
                       })}
@@ -2228,7 +2339,7 @@ const TakeSurveyPage: React.FC = () => {
                               data-testid={`checkbox-q${qIdx}-opt${optIdx}`}
                               style={{ accentColor: '#f43f5e', transform: 'scale(1.15)' }}
                             />
-                            <span style={{ fontSize: '0.94rem' }}>{opt.text}</span>
+                            <span style={{ fontSize: '0.94rem' }}>{localizeSampleText(opt.text)}</span>
                           </label>
                         );
                       })}
@@ -2248,7 +2359,7 @@ const TakeSurveyPage: React.FC = () => {
                             [q.id]: { textValue: e.target.value },
                           }))
                         }
-                        placeholder="พิมพ์คำตอบของคุณที่นี่ (สูงสุด 1,000 ตัวอักษร)"
+                        placeholder={t('textAnswerPlaceholder')}
                         data-testid={`short-text-q${qIdx}`}
                       />
                       <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'right', marginTop: '0.25rem' }}>
@@ -2262,13 +2373,6 @@ const TakeSurveyPage: React.FC = () => {
                       <div className="rating-group">
                         {[1, 2, 3, 4, 5].map((val) => {
                           const isSelected = currentVal?.ratingValue === val;
-                          const ratingDescriptions = [
-                            '1 = น้อยที่สุด',
-                            '2 = น้อย',
-                            '3 = ปานกลาง',
-                            '4 = มาก',
-                            '5 = มากที่สุด',
-                          ];
                           return (
                             <label
                               key={val}
@@ -2291,11 +2395,11 @@ const TakeSurveyPage: React.FC = () => {
                               <span className="rating-score-num">{val}</span>
                               <span className="rating-score-desc">
                                 {val === 1
-                                  ? 'น้อยที่สุด'
+                                  ? t('rating1')
                                   : val === 5
-                                  ? 'มากที่สุด'
+                                  ? t('rating5')
                                   : val === 3
-                                  ? 'ปานกลาง'
+                                  ? t('rating3')
                                   : ''}
                               </span>
                             </label>
@@ -2303,26 +2407,10 @@ const TakeSurveyPage: React.FC = () => {
                         })}
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.4rem', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        <span>★ 1: น้อยที่สุด / ควรปรับปรุง</span>
-                        <span>★ 5: มากที่สุด / ดีเยี่ยม</span>
+                        <span>★ {t('ratingLow')}</span>
+                        <span>★ {t('ratingHigh')}</span>
                       </div>
                     </div>
-                  )}
-
-                  {q.type === 'SHORT_TEXT' && (
-                    <textarea
-                      className="textarea"
-                      rows={3}
-                      placeholder={t('textAnswerPlaceholder')}
-                      value={currentVal?.textValue || ''}
-                      onChange={(e) =>
-                        setAnswers((prev) => ({
-                          ...prev,
-                          [q.id]: { textValue: e.target.value },
-                        }))
-                      }
-                      data-testid={`text-q${qIdx}`}
-                    />
                   )}
                 </div>
               );
@@ -2336,10 +2424,10 @@ const TakeSurveyPage: React.FC = () => {
                 data-testid="submit-response-btn"
                 style={{ padding: '0.65rem 1.75rem', fontSize: '0.98rem' }}
               >
-                {submitting ? 'กำลังส่งคำตอบ...' : 'ส่งคำตอบแบบสอบถาม'}
+                {submitting ? t('submittingBtn') : t('submitSurveyBtn')}
               </button>
               <Link to="/surveys" className="btn btn-outline">
-                ยกเลิก
+                {t('cancelBtn')}
               </Link>
             </div>
           </form>
@@ -2354,6 +2442,7 @@ const TakeSurveyPage: React.FC = () => {
 // ---------------------------------------------------------------------------
 const ResponseDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { lang, t } = useLanguage();
   const [response, setResponse] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -2362,14 +2451,16 @@ const ResponseDetailPage: React.FC = () => {
     if (!id) return;
     apiRequest<any>(`/api/responses/${id}`)
       .then((data) => setResponse(data))
-      .catch((err) => setError(err.message || 'ไม่สามารถโหลดคำตอบได้'))
+      .catch((err) => setError(err.message || (lang === 'th' ? 'ไม่สามารถโหลดคำตอบได้' : 'Failed to load response.')))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, lang]);
 
   if (loading) {
     return (
       <div className="container" style={{ maxWidth: 760 }}>
-        <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>กำลังโหลดคำตอบที่ส่ง...</div>
+        <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
+          {lang === 'th' ? 'กำลังโหลดคำตอบที่ส่ง...' : 'Loading your submission...'}
+        </div>
       </div>
     );
   }
@@ -2378,10 +2469,10 @@ const ResponseDetailPage: React.FC = () => {
     return (
       <div className="container" style={{ maxWidth: 760 }}>
         <div className="alert-error" data-testid="response-error">
-          {error || 'ไม่พบคำตอบ'}
+          {error || (lang === 'th' ? 'ไม่พบคำตอบ' : 'Response not found.')}
         </div>
         <Link to="/surveys" className="btn btn-outline">
-          กลับหน้ารายการแบบสอบถาม
+          {t('backToBoard')}
         </Link>
       </div>
     );
@@ -2393,12 +2484,13 @@ const ResponseDetailPage: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
           <div>
             <span className="badge badge-published" style={{ marginBottom: '0.35rem' }}>
-              บันทึกคำตอบแล้ว
+              {lang === 'th' ? 'บันทึกคำตอบแล้ว' : 'Response Recorded'}
             </span>
             <h2 style={{ margin: '0.2rem 0', fontSize: '1.4rem' }}>{response.survey?.title}</h2>
           </div>
           <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-            ส่งเมื่อ: {new Date(response.submittedAt).toLocaleString('th-TH')}
+            {lang === 'th' ? 'ส่งเมื่อ:' : 'Submitted:'}{' '}
+            {new Date(response.submittedAt).toLocaleString(lang === 'th' ? 'th-TH' : 'en-US')}
           </span>
         </div>
 
@@ -2422,7 +2514,9 @@ const ResponseDetailPage: React.FC = () => {
                 {idx + 1}. {ans.question?.text}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>คำตอบของคุณ:</span>
+                <span style={{ fontSize: '0.86rem', color: 'var(--text-muted)' }}>
+                  {lang === 'th' ? 'คำตอบของคุณ:' : 'Your answer:'}
+                </span>
                 <span
                   style={{
                     fontWeight: 600,
@@ -2443,7 +2537,7 @@ const ResponseDetailPage: React.FC = () => {
                         })
                         .join(', ')
                     : ans.ratingValue !== null && ans.ratingValue !== undefined
-                    ? `${ans.ratingValue} / 5 คะแนน`
+                    ? (lang === 'th' ? `${ans.ratingValue} / 5 คะแนน` : `${ans.ratingValue} / 5`)
                     : ans.textValue
                     ? ans.textValue
                     : '-'}
@@ -2455,7 +2549,7 @@ const ResponseDetailPage: React.FC = () => {
 
         <div style={{ marginTop: '1.5rem' }}>
           <Link to="/surveys" className="btn btn-outline">
-            ← กลับหน้ารายการแบบสอบถาม
+            ← {t('backToBoard')}
           </Link>
         </div>
       </div>
@@ -2468,6 +2562,7 @@ const ResponseDetailPage: React.FC = () => {
 // ---------------------------------------------------------------------------
 const SurveySummaryPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { lang, t, localizeSampleText } = useLanguage();
   const [summary, setSummary] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -2510,14 +2605,16 @@ const SurveySummaryPage: React.FC = () => {
     if (!id) return;
     apiRequest<any>(`/api/surveys/${id}/summary`)
       .then((data) => setSummary(data))
-      .catch((err) => setError(err.message || 'ไม่สามารถโหลดผลสรุปแบบสอบถามได้'))
+      .catch((err) => setError(err.message || (lang === 'th' ? 'ไม่สามารถโหลดผลสรุปแบบสอบถามได้' : 'Failed to load survey summary.')))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, lang]);
 
   if (loading) {
     return (
       <div className="container" style={{ maxWidth: 840 }}>
-        <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>กำลังประมวลผลข้อมูลสรุป...</div>
+        <div className="card" style={{ textAlign: 'center', padding: '2.5rem' }}>
+          {lang === 'th' ? 'กำลังประมวลผลข้อมูลสรุป...' : 'Loading survey summary...'}
+        </div>
       </div>
     );
   }
@@ -2526,10 +2623,10 @@ const SurveySummaryPage: React.FC = () => {
     return (
       <div className="container" style={{ maxWidth: 840 }}>
         <div className="alert-error" data-testid="summary-error">
-          {error || 'ไม่พบข้อมูลผลสรุป'}
+          {error || (lang === 'th' ? 'ไม่พบข้อมูลผลสรุป' : 'Summary not found.')}
         </div>
         <Link to="/owner/surveys" className="btn btn-outline">
-          กลับหน้ารายการแบบสอบถาม
+          {t('backToManage')}
         </Link>
       </div>
     );
@@ -2540,12 +2637,12 @@ const SurveySummaryPage: React.FC = () => {
       <div className="page-header">
         <div>
           <Link to="/owner/surveys" style={{ fontSize: '0.88rem', color: 'var(--text-muted)', textDecoration: 'none' }}>
-            ← กลับหน้าจัดการแบบสอบถาม
+            ← {t('backToManage')}
           </Link>
           <h2 className="page-title" style={{ marginTop: '0.35rem' }}>
-            <span>ผลสรุปภาพรวมแบบสอบถาม</span>
+            <span>{t('summaryTitle')}</span>
           </h2>
-          <p className="page-desc">{summary.title || summary.surveyTitle}</p>
+          <p className="page-desc">{localizeSampleText(summary.title || summary.surveyTitle || '')}</p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -2560,13 +2657,13 @@ const SurveySummaryPage: React.FC = () => {
             }}
           >
             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-              จำนวนผู้ตอบแบบสอบถามทั้งหมด
+              {t('totalRespondents')}
             </div>
             <div
               style={{ fontSize: '1.45rem', fontWeight: 700, color: 'var(--text-main)' }}
               data-testid="total-responses"
             >
-              {summary.totalResponses} คน
+              {summary.totalResponses} {lang === 'th' ? 'คน' : ''}
             </div>
           </div>
         </div>
@@ -2580,7 +2677,9 @@ const SurveySummaryPage: React.FC = () => {
           disabled={exportingType !== null}
           onClick={() => handleExportCsv('summary')}
         >
-          {exportingType === 'summary' ? 'Exporting...' : 'Export Summary CSV'}
+          {exportingType === 'summary'
+            ? (lang === 'th' ? 'กำลังส่งออก...' : 'Exporting...')
+            : (lang === 'th' ? 'ส่งออกสรุป (CSV)' : 'Export Summary CSV')}
         </button>
         <button
           type="button"
@@ -2589,7 +2688,9 @@ const SurveySummaryPage: React.FC = () => {
           disabled={exportingType !== null}
           onClick={() => handleExportCsv('raw')}
         >
-          {exportingType === 'raw' ? 'Exporting...' : 'Export Raw CSV'}
+          {exportingType === 'raw'
+            ? (lang === 'th' ? 'กำลังส่งออก...' : 'Exporting...')
+            : (lang === 'th' ? 'ส่งออกข้อมูลดิบ (CSV)' : 'Export Raw CSV')}
         </button>
       </div>
 
@@ -2603,10 +2704,10 @@ const SurveySummaryPage: React.FC = () => {
         <div className="card" key={q.questionId} style={{ marginBottom: '1.25rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <h3 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-main)' }}>
-              ข้อ {qIdx + 1}: {q.text || q.questionText}
+              {lang === 'th' ? `ข้อ ${qIdx + 1}:` : `Q${qIdx + 1}:`} {localizeSampleText(q.text || q.questionText || '')}
             </h3>
             <span className="badge badge-mode" style={{ fontSize: '0.78rem' }}>
-              ตอบแล้ว {q.totalAnswered} คน
+              {lang === 'th' ? `ตอบแล้ว ${q.totalAnswered} คน` : `${q.totalAnswered} answered`}
             </span>
           </div>
 
@@ -2617,7 +2718,9 @@ const SurveySummaryPage: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {(q.type === 'MULTIPLE_CHOICE' || q.multiple_select) && (
                 <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                  Select all that apply (ผลรวมเปอร์เซ็นต์อาจเกิน 100%)
+                  {lang === 'th'
+                    ? 'เลือกได้หลายคำตอบ (ผลรวมเปอร์เซ็นต์อาจเกิน 100%)'
+                    : 'Select all that apply (percentages may exceed 100%)'}
                 </div>
               )}
               {q.options?.map((opt: any) => {
@@ -2625,9 +2728,9 @@ const SurveySummaryPage: React.FC = () => {
                 return (
                   <div key={opt.optionId} style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.92rem', marginBottom: '0.35rem' }}>
-                      <span style={{ fontWeight: 500 }}>{opt.text}</span>
+                      <span style={{ fontWeight: 500 }}>{localizeSampleText(opt.text)}</span>
                       <span style={{ fontWeight: 600, color: 'var(--candy-pink-500)' }}>
-                        {opt.count} คน ({pct.toFixed(2)}%)
+                        {opt.count} {lang === 'th' ? 'คน' : ''} ({pct.toFixed(2)}%)
                       </span>
                     </div>
                     <div className="progress-track">
@@ -2642,7 +2745,9 @@ const SurveySummaryPage: React.FC = () => {
           {(q.type === 'SHORT_TEXT' || q.questionType === 'SHORT_TEXT') && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }} data-testid={`short-text-summary-${qIdx}`}>
               {!q.shortTextAnswers || q.shortTextAnswers.length === 0 ? (
-                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>ยังไม่มีคำตอบข้อความ</div>
+                <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                  {lang === 'th' ? 'ยังไม่มีคำตอบข้อความ' : 'No text responses yet'}
+                </div>
               ) : (
                 q.shortTextAnswers.map((item: { text: string }, aIdx: number) => (
                   <div
@@ -2677,20 +2782,20 @@ const SurveySummaryPage: React.FC = () => {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>คะแนนเฉลี่ย</div>
+                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{t('averageScore')}</div>
                   <div
                     style={{ fontSize: '1.8rem', fontWeight: 700, color: 'var(--candy-pink-500)' }}
                     data-testid={`avg-rating-${qIdx}`}
                   >
                     {typeof q.averageRating === 'number'
                       ? `${q.averageRating.toFixed(2)} / 5.00`
-                      : 'ยังไม่มีคะแนน'}
+                      : t('noScoreYet')}
                   </div>
                 </div>
 
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
-                    การกระจายตัวของระดับคะแนน 1–5 ดาว:
+                    {lang === 'th' ? 'การกระจายตัวของระดับคะแนน 1–5 ดาว:' : 'Rating distribution (1–5 stars):'}
                   </div>
                   {[5, 4, 3, 2, 1].map((star) => {
                     const count = q.distribution?.[star] || 0;
@@ -2700,7 +2805,9 @@ const SurveySummaryPage: React.FC = () => {
                         key={star}
                         style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.82rem', marginBottom: '0.25rem' }}
                       >
-                        <span style={{ width: 44, fontWeight: 500 }}>{star} ดาว</span>
+                        <span style={{ width: 52, fontWeight: 500 }}>
+                          {lang === 'th' ? `${star} ดาว` : `${star} ★`}
+                        </span>
                         <div className="progress-track" style={{ flex: 1, height: 8, margin: 0 }}>
                           <div
                             className="progress-fill"
@@ -2710,8 +2817,8 @@ const SurveySummaryPage: React.FC = () => {
                             }}
                           />
                         </div>
-                        <span style={{ width: 90, textAlign: 'right', color: 'var(--text-muted)' }}>
-                          {count} คน ({pct.toFixed(2)}%)
+                        <span style={{ width: 96, textAlign: 'right', color: 'var(--text-muted)' }}>
+                          {count} {lang === 'th' ? 'คน' : ''} ({pct.toFixed(2)}%)
                         </span>
                       </div>
                     );
@@ -2734,11 +2841,12 @@ const ProtectedRoute: React.FC<{
   allowedRole?: 'OWNER' | 'RESPONDENT';
 }> = ({ children, allowedRole }) => {
   const { user, loading } = useAuth();
+  const { lang } = useLanguage();
 
   if (loading) {
     return (
       <div className="container" style={{ textAlign: 'center', marginTop: '3rem' }}>
-        กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...
+        {lang === 'th' ? 'กำลังตรวจสอบสิทธิ์การเข้าใช้งาน...' : 'Checking permissions...'}
       </div>
     );
   }
